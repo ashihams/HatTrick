@@ -167,7 +167,17 @@ def write_text_atomic(path: Path, content: str) -> None:
     tmp_path = path.with_name(f".{path.name}.{secrets.token_hex(6)}.tmp")
     try:
         tmp_path.write_text(content, encoding="utf-8")
-        os.replace(tmp_path, path)
+        last_err: OSError | None = None
+        for attempt in range(10):
+            try:
+                os.replace(tmp_path, path)
+                return
+            except PermissionError as exc:
+                # Windows NTFS can transiently deny replace while another thread reads path.
+                last_err = exc
+                time.sleep(0.01 * (attempt + 1))
+        if last_err is not None:
+            raise last_err
     finally:
         if tmp_path.exists():
             tmp_path.unlink(missing_ok=True)

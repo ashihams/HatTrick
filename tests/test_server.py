@@ -34,6 +34,7 @@ def _wait_idle(client: TestClient, timeout_s: float = 10.0) -> dict:
     while time.monotonic() < deadline:
         state = client.get("/state").json()
         if not state["running"]:
+            assert state["last_error"] is None, f"Background run failed: {state['last_error']}"
             return state
         time.sleep(0.05)
     raise AssertionError("Background run did not finish before timeout")
