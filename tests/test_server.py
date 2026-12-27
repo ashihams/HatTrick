@@ -11,7 +11,9 @@ from fastapi.testclient import TestClient
 from hattrick.server import create_app
 
 
-def _setup_app(tmp_path: Path) -> TestClient:
+def _setup_app(tmp_path: Path, monkeypatch=None) -> TestClient:
+    if monkeypatch is not None:
+        monkeypatch.setenv("HATTRICK_MODE", "mock")
     root = Path(__file__).resolve().parent.parent
     data_dir = tmp_path / "data"
     data_dir.mkdir(parents=True, exist_ok=True)
@@ -51,8 +53,8 @@ def test_index_serves_synapse_ui_without_innerhtml(tmp_path: Path) -> None:
     assert "document.write" not in html
 
 
-def test_run_endpoint_completes_and_verifies_log(tmp_path: Path) -> None:
-    client = _setup_app(tmp_path)
+def test_run_endpoint_completes_and_verifies_log(tmp_path: Path, monkeypatch) -> None:
+    client = _setup_app(tmp_path, monkeypatch)
     start = client.post("/run")
     assert start.status_code == 202
 
@@ -96,8 +98,8 @@ def test_attack_endpoints_and_reinstate(tmp_path: Path) -> None:
     assert scores3["white"] == 1.6
 
 
-def test_single_run_at_a_time_and_mid_run_stop(tmp_path: Path) -> None:
-    client = _setup_app(tmp_path)
+def test_single_run_at_a_time_and_mid_run_stop(tmp_path: Path, monkeypatch) -> None:
+    client = _setup_app(tmp_path, monkeypatch)
     first = client.post("/run?delay=1.5")
     assert first.status_code == 202
 

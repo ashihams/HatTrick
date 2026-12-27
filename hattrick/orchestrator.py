@@ -27,7 +27,14 @@ from hattrick.identity import (
     sign_envelope,
 )
 from hattrick.ledger import Ledger, issue_receipt
-from hattrick.llm import DEFAULT_FIXTURES_DIR, DEFAULT_MAX_MODEL_CALLS, CallBudget, CallLimitExceeded, get_mode
+from hattrick.llm import (
+    DEFAULT_FIXTURES_DIR,
+    DEFAULT_MAX_MODEL_CALLS,
+    CallBudget,
+    CallLimitExceeded,
+    LLMError,
+    get_mode,
+)
 from hattrick.log import EventLog
 from hattrick.registry import Registry, RegistryEntry, create_signed_profile
 
@@ -371,8 +378,8 @@ def build_workflow(
                         budget=active_budget,
                     )
                 )
-            except CallLimitExceeded as exc:
-                return _abort(f"hat_check call limit hit for {agent_id}: {exc}")
+            except (CallLimitExceeded, LLMError) as exc:
+                return _abort(f"hat_check failed for {agent_id}: {exc}")
             after = runtime.gate.check_after(env, "hat_check")
             if not after.allowed:
                 return _abort(f"hat_check denied for {agent_id} after call: {after.reason}")

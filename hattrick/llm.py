@@ -1,20 +1,30 @@
-"""LLM interface supporting mock fixtures (default) and call-budget enforcement."""
+"""LLM interface supporting mock fixtures (default) and OpenAI-compatible live mode."""
 
 from __future__ import annotations
 
 import json
+import math
 import os
+import re
+import time
 from collections.abc import Sequence
 from pathlib import Path
 from typing import Any, TypeVar
 
-from pydantic import BaseModel
+from dotenv import load_dotenv
+from langchain.agents import create_agent
+from langchain.agents.structured_output import ToolStrategy
+from langchain_openai import ChatOpenAI
+from pydantic import BaseModel, ConfigDict, ValidationError
 
 T = TypeVar("T", bound=BaseModel)
 
 DEFAULT_FIXTURES_DIR = Path("fixtures")
 DEFAULT_PROMPTS_DIR = Path("prompts")
-DEFAULT_MAX_MODEL_CALLS = 20
+DEFAULT_MAX_MODEL_CALLS = 32
+DEFAULT_LLM_BASE_URL = "https://api.groq.com/openai/v1"
+MIN_P = 0.5
+MAX_P = 0.99
 
 
 class LLMError(RuntimeError):
@@ -23,6 +33,30 @@ class LLMError(RuntimeError):
 
 class CallLimitExceeded(LLMError):
     """Raised when a run exceeds its configured maximum number of model calls."""
+
+
+class HatFacts(BaseModel):
+    """Short factual observations produced by the White hat before accepting a task."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    facts: list[str]
+
+
+class HatRisks(BaseModel):
+    """Key failure risks produced by the Black hat before accepting a task."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    risks: list[str]
+
+
+class HatConfidence(BaseModel):
+    """Calibrated pass probability produced by the Blue hat before accepting a task."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    p: float
 
 
 class CallBudget:
@@ -42,7 +76,8 @@ class CallBudget:
 
 
 def get_mode() -> str:
-    """Return the active HATTRICK_MODE ('mock' by default)."""
+    """Return the active HATTRICK_MODE ('mock' by default), loading .env if present."""
+    load_dotenv(override=False)
     return os.getenv("HATTRICK_MODE", "mock").strip().lower() or "mock"
 
 
@@ -62,28 +97,227 @@ def load_fixture(
     return schema.model_validate(raw)
 
 
+def build_chat_model(*, temperature: float = 0.0, timeout: float = 60.0) -> ChatOpenAI:
+    """Create a ChatOpenAI client pointed at LLM_BASE_URL using env vars."""
+    load_dotenv(override=False)
+    base_url = os.getenv("LLM_BASE_URL", DEFAULT_LLM_BASE_URL).strip()
+    api_key = os.getenv("LLM_API_KEY", "").strip()
+    model = os.getenv("LLM_MODEL", "").strip()
+    if not api_key:
+        raise LLMError("LLM_API_KEY is required when HATTRICK_MODE=live")
+    if not model:
+        raise LLMError("LLM_MODEL is required when HATTRICK_MODE=live")
+    return ChatOpenAI(
+        base_url=base_url,
+        api_key=api_key,
+        model=model,
+        temperature=temperature,
+        timeout=timeout,
+        max_retries=0,
+    )
+
+
+def _strip_code_fence(text: str) -> str:
+    stripped = text.strip()
+    match = re.match(r"^```(?:json)?\s*(.*?)\s*```$", stripped, flags=re.DOTALL | re.IGNORECASE)
+    return match.group(1).strip() if match else stripped
+
+
+def _extract_structured(result: Any, schema: type[T]) -> T:
+    if isinstance(result, schema):
+        return result
+    if isinstance(result, dict) and result.get("structured_response") is not None:
+        return schema.model_validate(result["structured_response"])
+    if isinstance(result, dict) and "messages" in result and result["messages"]:
+        last = result["messages"][-1]
+        content = getattr(last, "content", last)
+        if isinstance(content, str):
+            return schema.model_validate_json(_strip_code_fence(content))
+    if isinstance(result, str):
+        return schema.model_validate_json(_strip_code_fence(result))
+    return schema.model_validate(result)
+
+
+def _invoke_live_agent(
+    agent: str,
+    messages: Sequence[dict[str, Any]],
+    schema: type[T],
+    *,
+    model: Any | None = None,
+) -> Any:
+    """Invoke a tool-less LangChain agent with ToolStrategy structured JSON output."""
+    chat_model = build_chat_model() if model is None else model
+    system_parts = [str(m["content"]) for m in messages if m.get("role") == "system"]
+    chat_messages = [dict(m) for m in messages if m.get("role") != "system"]
+    schema_hint = json.dumps(schema.model_json_schema(), separators=(",", ":"))
+    system_prompt = (
+        "\n\n".join(system_parts)
+        + f"\n\nReturn strictly valid JSON conforming to this schema: {schema_hint}"
+    ).strip()
+    lc_agent = create_agent(
+        model=chat_model,
+        tools=[],
+        system_prompt=system_prompt,
+        response_format=ToolStrategy(schema),
+        name=agent,
+    )
+    return lc_agent.invoke({"messages": chat_messages})
+
+
 def generate(
     agent: str,
     messages: Sequence[dict[str, Any]],
     *,
     schema: type[T] | None = None,
     fixture_name: str | None = None,
+    mock_result: T | None = None,
     fixtures_dir: Path = DEFAULT_FIXTURES_DIR,
     budget: CallBudget | None = None,
     mode: str | None = None,
+    model: Any | None = None,
 ) -> Any:
-    """Return a validated fixture in mock mode; live mode arrives in Milestone 7."""
+    """Return a validated output from mock fixtures or live OpenAI-compatible endpoint.
+
+    In live mode, validates JSON output with Pydantic, retries once on error, and raises LLMError
+    on repeated failure.
+    """
     active_mode = get_mode() if mode is None else mode.strip().lower()
-    if budget is not None:
-        budget.consume(1)
 
     if active_mode == "mock":
+        if budget is not None:
+            budget.consume(1)
+        if mock_result is not None:
+            if schema is None:
+                return mock_result
+            return schema.model_validate(mock_result)
         if schema is None or fixture_name is None:
             raise LLMError(f"Mock call for {agent!r} requires schema and fixture_name")
         return load_fixture(fixture_name, schema, fixtures_dir)
 
     if active_mode == "live":
-        raise NotImplementedError("Live LLM mode will be wired in Milestone 7")
+        if schema is None:
+            raise LLMError(f"Live call for {agent!r} requires a Pydantic schema")
+        attempt_messages = [dict(m) for m in messages]
+        last_error: Exception | None = None
+        for attempt in range(2):
+            if budget is not None:
+                budget.consume(1)
+            try:
+                raw = _invoke_live_agent(agent, attempt_messages, schema, model=model)
+                return _extract_structured(raw, schema)
+            except CallLimitExceeded:
+                raise
+            except (ValidationError, ValueError, TypeError, json.JSONDecodeError, Exception) as exc:
+                last_error = exc
+                if attempt == 0:
+                    err_text = str(exc)
+                    if "429" in err_text or "rate limit" in err_text.lower():
+                        wait_match = re.search(r"try again in\s+([0-9.]+)s", err_text, re.IGNORECASE)
+                        wait_s = float(wait_match.group(1)) if wait_match else 6.0
+                        time.sleep(min(max(wait_s, 1.0), 12.0))
+                    else:
+                        attempt_messages.append(
+                            {
+                                "role": "user",
+                                "content": (
+                                    f"Your previous output failed JSON/schema validation ({exc}). "
+                                    "Retry once and return strictly valid JSON matching the schema."
+                                ),
+                            }
+                        )
+        raise LLMError(f"Live call for {agent!r} failed after retry: {last_error}") from last_error
 
     raise LLMError(f"Unsupported HATTRICK_MODE: {active_mode!r}")
 
+
+def run_hat_check(
+    agent_role: str,
+    task_description: str,
+    *,
+    mode: str | None = None,
+    prompts_dir: Path = DEFAULT_PROMPTS_DIR,
+    fixtures_dir: Path = DEFAULT_FIXTURES_DIR,
+    budget: CallBudget | None = None,
+    model: Any | None = None,
+) -> float:
+    """Run the 3-prompt pre-task hat check (White facts -> Black risks -> Blue p).
+
+    Returns p clamped to [0.5, 0.99]. In mock mode, runs the same 3-step pipeline with
+    default structured mock values returning 0.8 without consuming task model-call budget.
+    """
+    active_mode = get_mode() if mode is None else mode.strip().lower()
+    hat_budget = budget if active_mode == "live" else None
+    snippet = task_description[:2000]
+
+    # 1. White hat: factual observations
+    white_messages = [
+        {"role": "system", "content": load_prompt("white", prompts_dir)},
+        {
+            "role": "user",
+            "content": (
+                f"Role about to act: {agent_role}.\n"
+                "List up to 4 concise factual constraints of this task as JSON {facts: [...]}.\n\n"
+                f"{snippet}"
+            ),
+        },
+    ]
+    white_out: HatFacts = generate(
+        "white_hat",
+        white_messages,
+        schema=HatFacts,
+        mock_result=HatFacts(facts=["Task uses verified facts and deterministic rules R1-R5."]),
+        fixtures_dir=fixtures_dir,
+        budget=hat_budget,
+        mode=active_mode,
+        model=model,
+    )
+
+    # 2. Black hat: failure risks
+    black_messages = [
+        {"role": "system", "content": load_prompt("black", prompts_dir)},
+        {
+            "role": "user",
+            "content": (
+                f"Role about to act: {agent_role}.\n"
+                f"Facts: {json.dumps(white_out.facts)}\n"
+                "List up to 4 concise risks of failing the deterministic checker as JSON {risks: [...]}."
+            ),
+        },
+    ]
+    black_out: HatRisks = generate(
+        "black_hat",
+        black_messages,
+        schema=HatRisks,
+        mock_result=HatRisks(risks=["Capacity, power, budget, or schema errors fail the checker."]),
+        fixtures_dir=fixtures_dir,
+        budget=hat_budget,
+        mode=active_mode,
+        model=model,
+    )
+
+    # 3. Blue hat: probability p of passing
+    blue_messages = [
+        {"role": "system", "content": load_prompt("blue", prompts_dir)},
+        {
+            "role": "user",
+            "content": (
+                f"Role about to act: {agent_role}.\n"
+                f"White facts: {json.dumps(white_out.facts)}\n"
+                f"Black risks: {json.dumps(black_out.risks)}\n"
+                "Estimate honest pass probability p in [0.5, 0.99] as JSON {\"p\": <float>}."
+            ),
+        },
+    ]
+    blue_out: HatConfidence = generate(
+        "blue_hat",
+        blue_messages,
+        schema=HatConfidence,
+        mock_result=HatConfidence(p=0.8),
+        fixtures_dir=fixtures_dir,
+        budget=hat_budget,
+        mode=active_mode,
+        model=model,
+    )
+    if not math.isfinite(blue_out.p):
+        raise LLMError(f"Non-finite confidence p returned by blue_hat: {blue_out.p!r}")
+    return min(max(float(blue_out.p), MIN_P), MAX_P)

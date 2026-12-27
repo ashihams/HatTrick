@@ -149,6 +149,7 @@ def test_three_round_limit_settles_without_looping_forever(tmp_path: Path) -> No
 def test_cli_init_agents_run_log_and_verify(tmp_path: Path, monkeypatch) -> None:
     data_dir = _copy_task_data(tmp_path)
     monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("HATTRICK_MODE", "mock")
     shutil.copytree(Path(__file__).resolve().parent.parent / "fixtures", tmp_path / "fixtures")
     shutil.copytree(Path(__file__).resolve().parent.parent / "prompts", tmp_path / "prompts")
 
