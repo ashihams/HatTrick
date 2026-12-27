@@ -4,9 +4,11 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import threading
 import time
-from collections.abc import Mapping
+from collections.abc import Iterator, Mapping
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Any, Literal
 
@@ -138,6 +140,25 @@ class EventLog:
             raise ValueError(f"Cannot append: corrupted hash at seq {last_event.seq}")
         return last_event.seq, last_event.hash
 
+    @contextmanager
+    def _file_lock(self, timeout_s: float = 5.0) -> Iterator[None]:
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        lock_path = self.path.with_name(f".{self.path.name}.lock")
+        deadline = time.monotonic() + timeout_s
+        fd: int | None = None
+        while fd is None:
+            try:
+                fd = os.open(str(lock_path), os.O_CREAT | os.O_EXCL | os.O_RDWR)
+            except FileExistsError:
+                if time.monotonic() >= deadline:
+                    raise TimeoutError(f"Timed out waiting for event log lock: {lock_path}")
+                time.sleep(0.01)
+        try:
+            yield
+        finally:
+            os.close(fd)
+            lock_path.unlink(missing_ok=True)
+
     def append(
         self,
         actor: str,
@@ -149,7 +170,7 @@ class EventLog:
         ts: float | None = None,
     ) -> Event:
         """Append a signed-chain event to events.jsonl and return it."""
-        with self._lock:
+        with self._lock, self._file_lock():
             last_seq, prev_hash = self._tail_state()
             payload: dict[str, Any] = {
                 "seq": last_seq + 1,

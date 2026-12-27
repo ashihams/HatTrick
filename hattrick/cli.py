@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import typer
 
+from hattrick.attacks import run_attack
 from hattrick.orchestrator import init_network, load_network, run_task
 
 app = typer.Typer(help="HatTrick: verifiable social network for AI agents.")
@@ -90,6 +91,75 @@ def verify_log_cmd() -> None:
         return
     typer.echo(f"Log INVALID at seq {res.failed_seq}: {res.error}")
     raise typer.Exit(code=1)
+
+
+@app.command()
+def stop(target: str = typer.Argument(..., help="Agent id or 'all'.")) -> None:
+    """Set the stop flag for an agent or all agents."""
+    runtime = load_network()
+    runtime.control.stop(target)
+    runtime.event_log.append(
+        actor="human",
+        action="stop",
+        decision="info",
+        reason=f"human stopped {target}",
+    )
+    typer.echo(f"Stopped: {target}")
+
+
+@app.command()
+def resume(target: str = typer.Argument(..., help="Agent id or 'all'.")) -> None:
+    """Clear the stop flag for an agent or all agents."""
+    runtime = load_network()
+    runtime.control.resume(target)
+    runtime.event_log.append(
+        actor="human",
+        action="resume",
+        decision="info",
+        reason=f"human resumed {target}",
+    )
+    typer.echo(f"Resumed: {target}")
+
+
+@app.command()
+def reinstate(agent: str = typer.Argument(..., help="Agent id to reinstate.")) -> None:
+    """Clear quarantine and reset an excluded agent's score to 0."""
+    runtime = load_network()
+    if runtime.registry.get(agent) is None:
+        typer.echo(f"Unknown agent: {agent}")
+        raise typer.Exit(code=1)
+    rec = runtime.ledger.reinstate(agent)
+    runtime.event_log.append(
+        actor="human",
+        action="reinstate",
+        decision="info",
+        reason=f"human reinstated {agent} (score={rec.score})",
+    )
+    typer.echo(f"Reinstated {agent}: score={rec.score:.3f} quarantined={rec.quarantined}")
+
+
+@app.command()
+def attack(
+    name: str = typer.Argument(..., help="impersonation, fake-reviews, or bad-work."),
+) -> None:
+    """Run one of the three reproducible attacks from fresh state."""
+    try:
+        report = run_attack(name)
+    except ValueError as exc:
+        typer.echo(str(exc))
+        raise typer.Exit(code=1) from exc
+
+    typer.echo(f"=== Attack: {report['attack']} ===")
+    for idx, step in enumerate(report["steps"], start=1):
+        typer.echo(f"  Step {idx} tried:    {step['tried']}")
+        typer.echo(f"  Step {idx} response: {step['response']}")
+    typer.echo("  Reputation before:")
+    for aid, info in report["before"].items():
+        typer.echo(f"    {aid:<12} score={info['score']:>7.3f} quarantined={info['quarantined']}")
+    typer.echo("  Reputation after:")
+    for aid, info in report["after"].items():
+        typer.echo(f"    {aid:<12} score={info['score']:>7.3f} quarantined={info['quarantined']}")
+    typer.echo(f"  Summary: {report['summary']}")
 
 
 if __name__ == "__main__":
