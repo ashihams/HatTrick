@@ -111,7 +111,7 @@ def test_cross_process_stop_aborts_running_task(tmp_path: Path) -> None:
     )
     assert init_res.returncode == 0
 
-    full_env = {**__import__("os").environ, **env}
+    full_env = {**__import__("os").environ, **env, "HATTRICK_MODE": "mock"}
     proc = subprocess.Popen(
         [sys.executable, "-m", "hattrick.cli", "run", "--delay", "2.0"],
         cwd=tmp_path,

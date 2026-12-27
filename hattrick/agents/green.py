@@ -10,7 +10,14 @@ from langchain.agents import create_agent
 from langchain_core.language_models.chat_models import BaseChatModel
 
 from hattrick.checker import Facts, Plan, Violation
-from hattrick.llm import DEFAULT_FIXTURES_DIR, DEFAULT_PROMPTS_DIR, CallBudget, generate, load_prompt
+from hattrick.llm import (
+    DEFAULT_FIXTURES_DIR,
+    DEFAULT_PROMPTS_DIR,
+    CallBudget,
+    generate,
+    load_prompt,
+    run_hat_check,
+)
 
 
 class GreenAgent:
@@ -37,9 +44,14 @@ class GreenAgent:
         mode: str = "mock",
         budget: CallBudget | None = None,
     ) -> float:
-        """Return staked pass probability p (constant 0.8 until Milestone 7)."""
-        _ = (task_description, mode, budget)
-        return 0.8
+        """Run the White -> Black -> Blue pre-task check to produce staked probability p."""
+        return run_hat_check(
+            "green",
+            task_description,
+            mode=mode,
+            prompts_dir=self.prompts_dir,
+            budget=budget,
+        )
 
     def run(
         self,
