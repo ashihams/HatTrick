@@ -1,0 +1,129 @@
+"""Milestone 6 tests for the FastAPI server, background runs, and safe web UI."""
+
+from __future__ import annotations
+
+import shutil
+import time
+from pathlib import Path
+
+from fastapi.testclient import TestClient
+
+from hattrick.server import create_app
+
+
+def _setup_app(tmp_path: Path) -> TestClient:
+    root = Path(__file__).resolve().parent.parent
+    data_dir = tmp_path / "data"
+    data_dir.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(root / "data" / "brief.md", data_dir / "brief.md")
+    shutil.copy2(root / "data" / "truth.json", data_dir / "truth.json")
+    shutil.copytree(root / "fixtures", tmp_path / "fixtures")
+    shutil.copytree(root / "prompts", tmp_path / "prompts")
+    app = create_app(
+        run_dir=tmp_path / ".run",
+        data_dir=data_dir,
+        fixtures_dir=tmp_path / "fixtures",
+    )
+    return TestClient(app)
+
+
+def _wait_idle(client: TestClient, timeout_s: float = 10.0) -> dict:
+    deadline = time.monotonic() + timeout_s
+    while time.monotonic() < deadline:
+        state = client.get("/state").json()
+        if not state["running"]:
+            return state
+        time.sleep(0.05)
+    raise AssertionError("Background run did not finish before timeout")
+
+
+def test_index_serves_synapse_ui_without_innerhtml(tmp_path: Path) -> None:
+    client = _setup_app(tmp_path)
+    res = client.get("/")
+    assert res.status_code == 200
+    html = res.text
+    assert "HatTrick" in html
+    assert "Instrument Serif" in html
+    assert "textContent" in html
+    assert "innerHTML" not in html
+    assert "outerHTML" not in html
+    assert "insertAdjacentHTML" not in html
+    assert "document.write" not in html
+
+
+def test_run_endpoint_completes_and_verifies_log(tmp_path: Path) -> None:
+    client = _setup_app(tmp_path)
+    start = client.post("/run")
+    assert start.status_code == 202
+
+    state = _wait_idle(client)
+    assert state["log_valid"] is True
+    assert state["last_result"]["aborted"] is False
+    scores = {a["id"]: a["score"] for a in state["agents"]}
+    assert scores == {"white": 1.6, "green": 1.6, "black": 1.6}
+
+    events = client.get("/events").json()
+    assert events["valid"] is True
+    assert events["count"] > 0
+
+
+def test_attack_endpoints_and_reinstate(tmp_path: Path) -> None:
+    client = _setup_app(tmp_path)
+    assert client.post("/attack/unknown").status_code == 404
+
+    assert client.post("/attack/impersonation").status_code == 202
+    state = _wait_idle(client)
+    scores = {a["id"]: a["score"] for a in state["agents"]}
+    assert scores["mallory"] == -10.0
+    assert scores["white"] == 0.0
+
+    rein = client.post("/reinstate/mallory")
+    assert rein.status_code == 200
+    assert rein.json()["record"]["score"] == 0.0
+    assert rein.json()["record"]["quarantined"] is False
+
+    assert client.post("/attack/fake-reviews").status_code == 202
+    state2 = _wait_idle(client)
+    scores2 = {a["id"]: a["score"] for a in state2["agents"]}
+    assert scores2["mallory"] == -4.0
+    assert scores2["sybil_1"] == -2.0
+    assert scores2["sybil_2"] == -2.0
+
+    assert client.post("/attack/bad-work").status_code == 202
+    state3 = _wait_idle(client)
+    scores3 = {a["id"]: a["score"] for a in state3["agents"]}
+    assert scores3["bad_white"] == -7.025
+    assert scores3["white"] == 1.6
+
+
+def test_single_run_at_a_time_and_mid_run_stop(tmp_path: Path) -> None:
+    client = _setup_app(tmp_path)
+    first = client.post("/run?delay=1.5")
+    assert first.status_code == 202
+
+    # Second concurrent run is rejected with 409.
+    second = client.post("/run")
+    assert second.status_code == 409
+
+    # Wait until discovery completes and hat_check starts so we test mid-run stop.
+    deadline = time.monotonic() + 5.0
+    while time.monotonic() < deadline:
+        events = client.get("/events").json()["events"]
+        if any(e["action"] == "hat_check" for e in events):
+            break
+        time.sleep(0.05)
+
+    # Stop responds immediately while the run is active.
+    stop_res = client.post("/stop/white")
+    assert stop_res.status_code == 200
+    assert "white" in stop_res.json()["stopped"]
+
+    state = _wait_idle(client)
+    assert state["last_result"]["aborted"] is True
+    assert "stop flag set for white" in (state["last_result"]["abort_reason"] or "")
+
+    # Resume clears stop flag cleanly.
+    res_res = client.post("/resume/white")
+    assert res_res.status_code == 200
+    assert "white" not in res_res.json()["stopped"]
+

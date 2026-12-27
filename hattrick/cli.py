@@ -11,6 +11,18 @@ app = typer.Typer(help="HatTrick: verifiable social network for AI agents.")
 
 
 @app.command()
+def serve(
+    port: int = typer.Option(8000, "--port", help="Port on 127.0.0.1."),
+) -> None:
+    """Serve the single-page HatTrick web UI on 127.0.0.1 only."""
+    import uvicorn
+
+    from hattrick.server import create_app
+
+    uvicorn.run(create_app(), host="127.0.0.1", port=port)
+
+
+@app.command()
 def init() -> None:
     """Create fresh state in .run/ and data/owners.json with White, Green, and Black."""
     runtime = init_network()

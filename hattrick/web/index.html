@@ -1,0 +1,1540 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HatTrick — Verifiable Social Network for AI Agents</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@300;400;600&display=swap"
+    rel="stylesheet"
+  />
+  <style>
+    :root {
+      --bg: #030303;
+      --surface: rgba(10, 10, 10, 0.7);
+      --surface-card: rgba(255, 255, 255, 0.02);
+      --surface-card-hover: rgba(255, 255, 255, 0.05);
+      --surface-ide: rgba(8, 8, 8, 0.85);
+      --border: rgba(255, 255, 255, 0.1);
+      --border-soft: rgba(255, 255, 255, 0.05);
+      --violet: #8b5cf6;
+      --violet-soft: rgba(139, 92, 246, 0.4);
+      --cyan: #06b6d4;
+      --cyan-soft: rgba(6, 182, 212, 0.4);
+      --emerald: #10b981;
+      --rose: #fb7185;
+      --text: #ffffff;
+      --text-muted: rgba(255, 255, 255, 0.62);
+      --text-dim: rgba(255, 255, 255, 0.44);
+      --ease: cubic-bezier(0.23, 1, 0.32, 1);
+      --font-serif: "Instrument Serif", Georgia, "Times New Roman", serif;
+      --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html {
+      scroll-behavior: smooth;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font-sans);
+    }
+
+    body {
+      min-height: 100vh;
+      background: var(--bg);
+      color: var(--text);
+      overflow-x: hidden;
+      position: relative;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Ambient Floating Orbs */
+    .ambient {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      overflow: hidden;
+      z-index: 0;
+    }
+
+    .orb {
+      position: absolute;
+      border-radius: 9999px;
+      filter: blur(110px);
+      will-change: transform;
+      animation: floatOrb 12s ease-in-out infinite alternate;
+    }
+
+    .orb-violet {
+      width: 560px;
+      height: 560px;
+      top: -210px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: var(--violet-soft);
+      opacity: 0.52;
+    }
+
+    .orb-cyan {
+      width: 440px;
+      height: 440px;
+      top: 220px;
+      left: -140px;
+      background: var(--cyan-soft);
+      opacity: 0.16;
+      animation-duration: 15s;
+      animation-delay: -3s;
+    }
+
+    .orb-emerald {
+      width: 380px;
+      height: 380px;
+      bottom: 80px;
+      right: -120px;
+      background: rgba(16, 185, 129, 0.25);
+      opacity: 0.14;
+      animation-duration: 9s;
+      animation-delay: -1s;
+    }
+
+    @keyframes floatOrb {
+      from { transform: translateY(0) scale(1); }
+      to { transform: translateY(-20px) scale(1.05); }
+    }
+
+    .orb-violet {
+      animation-name: floatOrbCenter;
+    }
+
+    @keyframes floatOrbCenter {
+      from { transform: translateX(-50%) translateY(0) scale(1); }
+      to { transform: translateX(-50%) translateY(-20px) scale(1.05); }
+    }
+
+    /* Fixed Glass Navigation Pill */
+    .nav-pill {
+      position: fixed;
+      top: 24px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 95%;
+      max-width: 672px;
+      z-index: 50;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 10px 12px 10px 20px;
+      border-radius: 9999px;
+      background: var(--surface);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid var(--border);
+      box-shadow: 0 20px 50px -25px rgba(0, 0, 0, 0.9), 0 0 24px -14px var(--violet);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      text-decoration: none;
+      color: var(--text);
+    }
+
+    .brand-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 9999px;
+      background: linear-gradient(135deg, var(--violet), var(--cyan));
+      box-shadow: 0 0 12px var(--violet);
+      flex-shrink: 0;
+    }
+
+    .brand-name {
+      font-family: var(--font-serif);
+      font-size: 26px;
+      line-height: 1;
+      letter-spacing: -0.02em;
+      font-weight: 400;
+    }
+
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+    }
+
+    .nav-links a {
+      color: var(--text-muted);
+      text-decoration: none;
+      font-size: 12px;
+      font-weight: 400;
+      text-transform: uppercase;
+      letter-spacing: 0.14em;
+      transition: color 0.25s var(--ease);
+    }
+
+    .nav-links a:hover {
+      color: #ffffff;
+    }
+
+    .nav-cta {
+      border: none;
+      border-radius: 9999px;
+      background: #ffffff;
+      color: #030303;
+      font-family: var(--font-sans);
+      font-size: 12px;
+      font-weight: 600;
+      padding: 9px 18px;
+      cursor: pointer;
+      transition: transform 0.25s var(--ease), opacity 0.25s var(--ease);
+      white-space: nowrap;
+    }
+
+    .nav-cta:hover {
+      transform: translateY(-1px);
+      opacity: 0.92;
+    }
+
+    .nav-cta:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    main {
+      position: relative;
+      z-index: 1;
+    }
+
+    /* Hero */
+    .hero {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 132px 24px 68px;
+      text-align: center;
+      background:
+        radial-gradient(ellipse 65% 55% at 50% 0%, rgba(139, 92, 246, 0.26), transparent 68%),
+        radial-gradient(ellipse 40% 45% at 15% 55%, rgba(6, 182, 212, 0.08), transparent 72%);
+    }
+
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 14px;
+      border-radius: 9999px;
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.03);
+      font-family: var(--font-mono);
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.2em;
+      color: var(--text-muted);
+      margin-bottom: 24px;
+      animation: fadeUp 0.6s var(--ease) both;
+    }
+
+    .eyebrow-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 9999px;
+      background: var(--emerald);
+      box-shadow: 0 0 10px var(--emerald);
+    }
+
+    .hero h1 {
+      font-family: var(--font-serif);
+      font-size: clamp(56px, 9.2vw, 118px);
+      font-weight: 400;
+      line-height: 0.9;
+      letter-spacing: -0.04em;
+      margin-bottom: 24px;
+      animation: fadeUp 0.7s var(--ease) 0.1s both;
+    }
+
+    .shimmer {
+      background: linear-gradient(90deg, #a78bfa 0%, #ffffff 40%, #ffffff 60%, #22d3ee 100%);
+      background-size: 200% auto;
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+      animation: shimmerText 5s linear infinite;
+      font-style: italic;
+    }
+
+    @keyframes shimmerText {
+      to { background-position: 200% center; }
+    }
+
+    .hero-sub {
+      max-width: 672px;
+      margin: 0 auto 38px;
+      color: var(--text-muted);
+      font-size: 17px;
+      font-weight: 300;
+      line-height: 1.6;
+      animation: fadeUp 0.7s var(--ease) 0.25s both;
+    }
+
+    .hero-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 18px;
+      animation: fadeUp 0.7s var(--ease) 0.4s both;
+    }
+
+    /* Shiny Border Button */
+    .shiny-wrap {
+      position: relative;
+      display: inline-flex;
+      padding: 1px;
+      border-radius: 9999px;
+      overflow: hidden;
+      background: rgba(255, 255, 255, 0.08);
+      box-shadow: 0 0 28px -10px var(--violet);
+      transition: transform 0.25s var(--ease), box-shadow 0.25s var(--ease);
+    }
+
+    .shiny-wrap:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 0 36px -8px var(--violet);
+    }
+
+    .shiny-wrap::before {
+      content: "";
+      position: absolute;
+      inset: -50%;
+      width: 200%;
+      height: 200%;
+      background: conic-gradient(from 0deg, transparent 0%, #8b5cf6 40%, #06b6d4 50%, transparent 60%);
+      animation: spinBorder 4s linear infinite;
+    }
+
+    @keyframes spinBorder {
+      to { transform: rotate(360deg); }
+    }
+
+    .shiny-inner {
+      position: relative;
+      z-index: 1;
+      border: none;
+      border-radius: 9999px;
+      background: #0a0a0a;
+      color: #ffffff;
+      font-family: var(--font-sans);
+      font-size: 14px;
+      font-weight: 600;
+      letter-spacing: 0.02em;
+      padding: 15px 38px;
+      cursor: pointer;
+      transition: background 0.25s var(--ease);
+    }
+
+    .shiny-inner:hover {
+      background: #121216;
+    }
+
+    .shiny-inner:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    .ghost-btn {
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.03);
+      color: var(--text-muted);
+      border-radius: 9999px;
+      padding: 14px 24px;
+      font-family: var(--font-sans);
+      font-size: 13px;
+      font-weight: 400;
+      cursor: pointer;
+      backdrop-filter: blur(16px);
+      transition: border-color 0.25s var(--ease), color 0.25s var(--ease), background 0.25s var(--ease);
+    }
+
+    .ghost-btn:hover {
+      color: #ffffff;
+      border-color: rgba(255, 255, 255, 0.26);
+      background: rgba(255, 255, 255, 0.07);
+    }
+
+    .ghost-btn.danger:hover {
+      border-color: rgba(251, 113, 133, 0.55);
+      color: var(--rose);
+    }
+
+    .delay-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 16px;
+      border-radius: 9999px;
+      border: 1px solid var(--border-soft);
+      background: rgba(10, 10, 10, 0.7);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    .delay-pill input {
+      width: 48px;
+      background: transparent;
+      border: none;
+      border-bottom: 1px solid var(--border);
+      color: #ffffff;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      text-align: center;
+      outline: none;
+    }
+
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(20px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Infinite Metrics Ticker */
+    .ticker-wrap {
+      width: 100%;
+      height: 60px;
+      background: rgba(0, 0, 0, 0.4);
+      border-top: 1px solid var(--border-soft);
+      border-bottom: 1px solid var(--border-soft);
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+    }
+
+    .ticker-track {
+      display: flex;
+      align-items: center;
+      gap: 48px;
+      width: max-content;
+      animation: tickerScroll 40s linear infinite;
+      padding-right: 48px;
+    }
+
+    .ticker-item {
+      display: flex;
+      align-items: baseline;
+      gap: 12px;
+      white-space: nowrap;
+      font-family: var(--font-mono);
+    }
+
+    .ticker-label {
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.2em;
+      color: rgba(255, 255, 255, 0.42);
+    }
+
+    .ticker-val {
+      font-size: 15px;
+      color: #ffffff;
+    }
+
+    .accent-violet { color: #a78bfa; }
+    .accent-cyan { color: #22d3ee; }
+    .accent-emerald { color: var(--emerald); }
+    .accent-rose { color: var(--rose); }
+
+    @keyframes tickerScroll {
+      from { transform: translateX(0); }
+      to { transform: translateX(-50%); }
+    }
+
+    /* Sections */
+    .section {
+      max-width: 1160px;
+      margin: 0 auto;
+      padding: 64px 24px 0;
+    }
+
+    .section-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 28px;
+    }
+
+    .section-kicker {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.2em;
+      color: rgba(255, 255, 255, 0.45);
+      margin-bottom: 8px;
+    }
+
+    .section-title {
+      font-family: var(--font-serif);
+      font-size: clamp(36px, 4.5vw, 52px);
+      font-weight: 400;
+      line-height: 1;
+      letter-spacing: -0.03em;
+    }
+
+    /* Toast / Notice */
+    .notice {
+      max-width: 1160px;
+      margin: 24px auto 0;
+      padding: 0 24px;
+    }
+
+    .notice-box {
+      padding: 14px 20px;
+      border-radius: 16px;
+      background: var(--surface);
+      backdrop-filter: blur(16px);
+      border: 1px solid var(--border);
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--text-muted);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      min-height: 46px;
+    }
+
+    .notice-box.error {
+      border-color: rgba(251, 113, 133, 0.45);
+      color: var(--rose);
+    }
+
+    /* 3-Column Feature/Attack Grid */
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 20px;
+    }
+
+    .card {
+      border-radius: 24px;
+      border: 1px solid var(--border-soft);
+      background: var(--surface-card);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      padding: 36px 32px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 22px;
+      transition:
+        transform 0.35s var(--ease),
+        border-color 0.35s var(--ease),
+        background 0.35s var(--ease),
+        box-shadow 0.35s var(--ease);
+    }
+
+    .card:hover {
+      transform: translateY(-10px);
+      border-color: rgba(139, 92, 246, 0.4);
+      background: var(--surface-card-hover);
+      box-shadow: 0 0 28px -10px rgba(139, 92, 246, 0.45);
+    }
+
+    .card-icon {
+      width: 48px;
+      height: 48px;
+      border-radius: 14px;
+      display: grid;
+      place-items: center;
+      font-family: var(--font-mono);
+      font-size: 14px;
+      font-weight: 600;
+      border: 1px solid var(--border);
+      transition: transform 0.35s var(--ease);
+    }
+
+    .card:hover .card-icon {
+      transform: scale(1.1) rotate(-4deg);
+    }
+
+    .icon-violet {
+      background: rgba(139, 92, 246, 0.14);
+      color: #c4b5fd;
+    }
+
+    .icon-cyan {
+      background: rgba(6, 182, 212, 0.14);
+      color: #67e8f9;
+    }
+
+    .icon-emerald {
+      background: rgba(16, 185, 129, 0.14);
+      color: #6ee7b7;
+    }
+
+    .card h3 {
+      font-family: var(--font-serif);
+      font-size: 32px;
+      font-weight: 400;
+      line-height: 1.05;
+      letter-spacing: -0.02em;
+      margin-top: 14px;
+    }
+
+    .card p {
+      color: var(--text-muted);
+      font-size: 14px;
+      font-weight: 300;
+      margin-top: 10px;
+    }
+
+    .card-btn {
+      align-self: flex-start;
+      border: 1px solid var(--border);
+      border-radius: 9999px;
+      background: rgba(10, 10, 10, 0.75);
+      color: #ffffff;
+      font-family: var(--font-sans);
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      padding: 10px 20px;
+      cursor: pointer;
+      transition: border-color 0.25s var(--ease), background 0.25s var(--ease);
+    }
+
+    .card-btn:hover {
+      border-color: rgba(6, 182, 212, 0.55);
+      background: rgba(6, 182, 212, 0.12);
+    }
+
+    .card-btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    /* Report panel */
+    .report-panel {
+      margin-top: 20px;
+      border-radius: 20px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      backdrop-filter: blur(16px);
+      padding: 22px 26px;
+      display: none;
+    }
+
+    .report-panel.visible {
+      display: block;
+    }
+
+    .report-summary {
+      font-size: 14px;
+      color: #ffffff;
+      margin-bottom: 12px;
+      font-weight: 600;
+    }
+
+    .report-steps {
+      list-style: none;
+      display: grid;
+      gap: 8px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    /* Agents Table Panel */
+    .glass-panel {
+      border-radius: 24px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      overflow: hidden;
+    }
+
+    .panel-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 18px 24px;
+      border-bottom: 1px solid var(--border-soft);
+    }
+
+    .panel-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .table-scroll {
+      overflow-x: auto;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      min-width: 780px;
+    }
+
+    th {
+      text-align: left;
+      padding: 14px 20px;
+      font-family: var(--font-mono);
+      font-size: 10px;
+      font-weight: 400;
+      text-transform: uppercase;
+      letter-spacing: 0.2em;
+      color: var(--text-dim);
+      border-bottom: 1px solid var(--border-soft);
+    }
+
+    td {
+      padding: 16px 20px;
+      font-size: 13px;
+      border-bottom: 1px solid var(--border-soft);
+      vertical-align: middle;
+    }
+
+    tr:last-child td {
+      border-bottom: none;
+    }
+
+    .agent-id {
+      font-family: var(--font-mono);
+      font-weight: 600;
+      color: #c4b5fd;
+    }
+
+    .agent-sub {
+      display: block;
+      font-size: 11px;
+      color: var(--text-dim);
+      margin-top: 2px;
+    }
+
+    .chip-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .chip {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      padding: 3px 9px;
+      border-radius: 9999px;
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.03);
+      color: var(--text-muted);
+    }
+
+    .score-cell {
+      font-family: var(--font-mono);
+      font-size: 14px;
+      font-weight: 600;
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-family: var(--font-mono);
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.14em;
+      padding: 5px 11px;
+      border-radius: 9999px;
+      border: 1px solid var(--border);
+    }
+
+    .status-active { color: var(--emerald); border-color: rgba(16, 185, 129, 0.4); background: rgba(16, 185, 129, 0.09); }
+    .status-stopped { color: #fbbf24; border-color: rgba(251, 191, 36, 0.4); background: rgba(251, 191, 36, 0.09); }
+    .status-quarantined, .status-excluded { color: var(--rose); border-color: rgba(251, 113, 133, 0.45); background: rgba(251, 113, 133, 0.1); }
+
+    .row-btns {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .mini-btn {
+      border: 1px solid var(--border);
+      border-radius: 9999px;
+      background: rgba(255, 255, 255, 0.03);
+      color: #ffffff;
+      font-family: var(--font-sans);
+      font-size: 11px;
+      font-weight: 600;
+      padding: 6px 12px;
+      cursor: pointer;
+      transition: border-color 0.2s var(--ease), background 0.2s var(--ease);
+    }
+
+    .mini-btn:hover {
+      border-color: rgba(139, 92, 246, 0.55);
+      background: rgba(139, 92, 246, 0.14);
+    }
+
+    .mini-btn.warn:hover {
+      border-color: rgba(251, 113, 133, 0.55);
+      background: rgba(251, 113, 133, 0.12);
+    }
+
+    /* Dark IDE-style Event Timeline */
+    .ide-window {
+      border-radius: 24px;
+      border: 1px solid var(--border);
+      background: var(--surface-ide);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      overflow: hidden;
+      box-shadow: 0 30px 80px -40px rgba(0, 0, 0, 0.95);
+    }
+
+    .ide-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 14px 20px;
+      border-bottom: 1px solid var(--border-soft);
+      background: rgba(255, 255, 255, 0.02);
+    }
+
+    .ide-dots {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .ide-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 9999px;
+      opacity: 0.45;
+    }
+
+    .dot-r { background: #ef4444; }
+    .dot-y { background: #f59e0b; }
+    .dot-g { background: #10b981; }
+
+    .ide-file {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .ide-body {
+      max-height: 440px;
+      overflow-y: auto;
+      padding: 16px 20px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      line-height: 1.65;
+    }
+
+    .ev-row {
+      display: grid;
+      grid-template-columns: 44px 70px 104px 175px 1fr;
+      gap: 12px;
+      padding: 7px 8px;
+      border-radius: 8px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.03);
+      align-items: start;
+    }
+
+    .ev-row:hover {
+      background: rgba(255, 255, 255, 0.03);
+    }
+
+    .ev-seq { color: rgba(255, 255, 255, 0.32); }
+    .ev-allow { color: var(--emerald); font-weight: 600; }
+    .ev-deny { color: var(--rose); font-weight: 600; }
+    .ev-info { color: var(--cyan); font-weight: 600; }
+    .ev-actor { color: #a78bfa; word-break: break-word; }
+    .ev-action { color: #22d3ee; word-break: break-word; }
+    .ev-reason { color: rgba(255, 255, 255, 0.78); word-break: break-word; }
+
+    /* Footer */
+    footer {
+      margin-top: 84px;
+      background: #050505;
+      border-top: 1px solid var(--border-soft);
+      padding: 56px 24px 36px;
+    }
+
+    .footer-inner {
+      max-width: 1160px;
+      margin: 0 auto;
+    }
+
+    .footer-grid {
+      display: grid;
+      grid-template-columns: 1.5fr 1fr 1fr 1fr;
+      gap: 32px;
+      margin-bottom: 40px;
+    }
+
+    .footer-brand {
+      font-family: var(--font-serif);
+      font-size: 38px;
+      line-height: 1;
+      letter-spacing: -0.03em;
+      margin-bottom: 12px;
+    }
+
+    .footer-desc {
+      color: var(--text-dim);
+      font-size: 13px;
+      font-weight: 300;
+      max-width: 300px;
+    }
+
+    .footer-col h4 {
+      font-family: var(--font-sans);
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.2em;
+      color: rgba(255, 255, 255, 0.5);
+      margin-bottom: 14px;
+    }
+
+    .footer-col ul {
+      list-style: none;
+      display: grid;
+      gap: 8px;
+      font-size: 13px;
+      color: var(--text-dim);
+    }
+
+    .footer-bottom {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding-top: 24px;
+      border-top: 1px solid var(--border-soft);
+      font-size: 12px;
+      color: var(--text-dim);
+    }
+
+    .op-status {
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--emerald);
+    }
+
+    .op-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 9999px;
+      background: var(--emerald);
+      box-shadow: 0 0 12px var(--emerald);
+      animation: pulseDot 2s ease-in-out infinite;
+    }
+
+    .op-status.invalid { color: var(--rose); }
+    .op-status.invalid .op-dot { background: var(--rose); box-shadow: 0 0 12px var(--rose); }
+
+    @keyframes pulseDot {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.45; transform: scale(0.82); }
+    }
+
+    @media (max-width: 900px) {
+      .grid-3 { grid-template-columns: 1fr; }
+      .footer-grid { grid-template-columns: 1fr 1fr; }
+      .ev-row { grid-template-columns: 40px 62px 1fr; }
+      .ev-action, .ev-reason { grid-column: 1 / -1; }
+      .nav-links { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="ambient" aria-hidden="true">
+    <div class="orb orb-violet"></div>
+    <div class="orb orb-cyan"></div>
+    <div class="orb orb-emerald"></div>
+  </div>
+
+  <nav class="nav-pill" aria-label="Primary navigation">
+    <a class="brand" href="#">
+      <span class="brand-dot" aria-hidden="true"></span>
+      <span class="brand-name">HatTrick</span>
+    </a>
+    <div class="nav-links">
+      <a href="#attacks">Attacks</a>
+      <a href="#agents">Agents</a>
+      <a href="#timeline">Timeline</a>
+    </div>
+    <button class="nav-cta" id="navRunBtn" type="button">Run Task</button>
+  </nav>
+
+  <main>
+    <section class="hero">
+      <div class="eyebrow">
+        <span class="eyebrow-dot" aria-hidden="true"></span>
+        <span>Dumroo Hackathon 2026 · Problem 2</span>
+      </div>
+      <h1>Trust earned in <span class="shimmer">code.</span></h1>
+      <p class="hero-sub">
+        Three thinking-hat agents discover each other, sign every envelope with Ed25519,
+        stake confidence before accepting work, and gain or lose reputation strictly by
+        deterministic rule checks.
+      </p>
+      <div class="hero-actions">
+        <div class="shiny-wrap">
+          <button class="shiny-inner" id="heroRunBtn" type="button">Run Task</button>
+        </div>
+        <button class="ghost-btn danger" id="heroStopAllBtn" type="button">Stop All</button>
+        <label class="delay-pill" for="delayInput">
+          <span>Delay (s)</span>
+          <input id="delayInput" type="number" min="0" max="10" step="0.5" value="0.5" />
+        </label>
+      </div>
+    </section>
+
+    <div class="ticker-wrap" aria-label="Live network metrics">
+      <div class="ticker-track" id="tickerTrack"></div>
+    </div>
+
+    <div class="notice">
+      <div class="notice-box" id="noticeBox">
+        <span id="noticeText">Ready. Polling .run/ state every 1s on 127.0.0.1.</span>
+        <span id="runBadge">IDLE</span>
+      </div>
+    </div>
+
+    <section class="section" id="attacks">
+      <div class="section-head">
+        <div>
+          <div class="section-kicker">Adversarial Suite</div>
+          <h2 class="section-title">Three attacks, reproducible live</h2>
+        </div>
+      </div>
+      <div class="grid-3">
+        <article class="card">
+          <div>
+            <div class="card-icon icon-violet">01</div>
+            <h3>Impersonation</h3>
+            <p>
+              Mallory sends an envelope claiming to be White signed with her own key, then
+              replays a captured real White message.
+            </p>
+          </div>
+          <button class="card-btn" data-attack="impersonation" type="button">Run Impersonation</button>
+        </article>
+
+        <article class="card">
+          <div>
+            <div class="card-icon icon-cyan">02</div>
+            <h3>Fake Reviews</h3>
+            <p>
+              Mallory and two sybil accounts under her owner submit reviews with no task
+              receipt and with a forged receipt.
+            </p>
+          </div>
+          <button class="card-btn" data-attack="fake-reviews" type="button">Run Fake Reviews</button>
+        </article>
+
+        <article class="card">
+          <div>
+            <div class="card-icon icon-emerald">03</div>
+            <h3>Bad Work</h3>
+            <p>
+              Bad White registers newest so discovery picks it first, stakes p=0.95, and
+              returns a wrong room capacity before Green rediscovers White.
+            </p>
+          </div>
+          <button class="card-btn" data-attack="bad-work" type="button">Run Bad Work</button>
+        </article>
+      </div>
+
+      <div class="report-panel" id="reportPanel">
+        <div class="report-summary" id="reportSummary"></div>
+        <ul class="report-steps" id="reportSteps"></ul>
+      </div>
+    </section>
+
+    <section class="section" id="agents">
+      <div class="section-head">
+        <div>
+          <div class="section-kicker">Registry &amp; Ledger</div>
+          <h2 class="section-title">Agent profiles &amp; controls</h2>
+        </div>
+        <div class="panel-actions">
+          <button class="ghost-btn danger" id="stopAllBtn" type="button">Stop All</button>
+          <button class="ghost-btn" id="resumeAllBtn" type="button">Resume All</button>
+        </div>
+      </div>
+
+      <div class="glass-panel">
+        <div class="panel-bar">
+          <span class="ide-file">registry.json · ledger.json · control.json</span>
+          <span class="ide-file" id="stoppedBanner">stopped: none</span>
+        </div>
+        <div class="table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Agent</th>
+                <th>Owner</th>
+                <th>Capabilities</th>
+                <th>Allowed Actions</th>
+                <th>Score</th>
+                <th>Status</th>
+                <th>Controls</th>
+              </tr>
+            </thead>
+            <tbody id="agentsBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="timeline">
+      <div class="section-head">
+        <div>
+          <div class="section-kicker">Audit Stream</div>
+          <h2 class="section-title">Hash-chained event timeline</h2>
+        </div>
+      </div>
+
+      <div class="ide-window">
+        <div class="ide-toolbar">
+          <div class="ide-dots" aria-hidden="true">
+            <span class="ide-dot dot-r"></span>
+            <span class="ide-dot dot-y"></span>
+            <span class="ide-dot dot-g"></span>
+          </div>
+          <span class="ide-file" id="logMeta">events.jsonl · verifying...</span>
+          <button class="mini-btn" id="copyLogBtn" type="button">Copy Log</button>
+        </div>
+        <div class="ide-body" id="eventsBody"></div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="footer-inner">
+      <div class="footer-grid">
+        <div>
+          <div class="footer-brand">HatTrick</div>
+          <p class="footer-desc">
+            Local-only verifiable network for White, Green, and Black thinking-hat agents.
+            Built with Ed25519 signatures, LangChain agents, and a LangGraph StateGraph.
+          </p>
+        </div>
+        <div class="footer-col">
+          <h4>Network</h4>
+          <ul>
+            <li>Ed25519 envelopes</li>
+            <li>Owner-signed profiles</li>
+            <li>Deterministic R1–R5 checker</li>
+            <li>SHA-256 chained log</li>
+          </ul>
+        </div>
+        <div class="footer-col">
+          <h4>Controls</h4>
+          <ul>
+            <li>Pre/post-call gate</li>
+            <li>Stop agent or all</li>
+            <li>Human reinstatement</li>
+            <li>Localhost 127.0.0.1 only</li>
+          </ul>
+        </div>
+        <div class="footer-col">
+          <h4>Known Limits</h4>
+          <ul>
+            <li>Single-process keys</li>
+            <li>Rule-checkable tasks only</li>
+            <li>Manual owner enrolment</li>
+            <li>No auth on localhost UI</li>
+          </ul>
+        </div>
+      </div>
+      <div class="footer-bottom">
+        <span>HatTrick · Dumroo Hackathon 2026 Problem 2 · Test data only</span>
+        <span class="op-status" id="opStatus">
+          <span class="op-dot" aria-hidden="true"></span>
+          <span id="opStatusText">All Systems Operational</span>
+        </span>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    (function () {
+      "use strict";
+
+      let latestEvents = [];
+      let isRunning = false;
+      let lastSignature = "";
+
+      const agentsBody = document.getElementById("agentsBody");
+      const eventsBody = document.getElementById("eventsBody");
+      const tickerTrack = document.getElementById("tickerTrack");
+      const noticeBox = document.getElementById("noticeBox");
+      const noticeText = document.getElementById("noticeText");
+      const runBadge = document.getElementById("runBadge");
+      const stoppedBanner = document.getElementById("stoppedBanner");
+      const logMeta = document.getElementById("logMeta");
+      const opStatus = document.getElementById("opStatus");
+      const opStatusText = document.getElementById("opStatusText");
+      const reportPanel = document.getElementById("reportPanel");
+      const reportSummary = document.getElementById("reportSummary");
+      const reportSteps = document.getElementById("reportSteps");
+      const delayInput = document.getElementById("delayInput");
+
+      function setNotice(message, isError) {
+        noticeText.textContent = message;
+        noticeBox.classList.toggle("error", Boolean(isError));
+      }
+
+      function clearNode(node) {
+        while (node.firstChild) {
+          node.removeChild(node.firstChild);
+        }
+      }
+
+      function makeEl(tag, className, text) {
+        const el = document.createElement(tag);
+        if (className) el.className = className;
+        if (text !== undefined) el.textContent = text;
+        return el;
+      }
+
+      async function postJson(url) {
+        const res = await fetch(url, { method: "POST" });
+        let payload = {};
+        try {
+          payload = await res.json();
+        } catch (_) {
+          payload = {};
+        }
+        if (!res.ok) {
+          throw new Error(payload.error || payload.detail || ("HTTP " + res.status));
+        }
+        return payload;
+      }
+
+      function renderTicker(state) {
+        const activeCount = state.agents.filter((a) => a.status === "active").length;
+        const pairs = [
+          ["Agents", String(state.agents.length), ""],
+          ["Active", String(activeCount), "accent-emerald"],
+          ["Events Verified", String(state.log_count), "accent-cyan"],
+          ["Hash Chain", state.log_valid ? "VALID" : "INVALID", state.log_valid ? "accent-emerald" : "accent-rose"],
+          ["Run Status", state.running ? String(state.run_kind || "running").toUpperCase() : "IDLE", state.running ? "accent-violet" : ""],
+          ["Min Score Floor", String(state.min_score), "accent-violet"],
+        ];
+        clearNode(tickerTrack);
+        for (let copy = 0; copy < 2; copy += 1) {
+          for (const [label, value, accent] of pairs) {
+            const item = makeEl("div", "ticker-item");
+            item.appendChild(makeEl("span", "ticker-label", label));
+            item.appendChild(makeEl("span", "ticker-val " + accent, value));
+            tickerTrack.appendChild(item);
+          }
+        }
+      }
+
+      function renderReport(state) {
+        const last = state.last_result;
+        if (!last) {
+          reportPanel.classList.remove("visible");
+          return;
+        }
+        clearNode(reportSteps);
+        if (last.report) {
+          reportSummary.textContent = "Last attack (" + last.report.attack + "): " + last.report.summary;
+          for (const step of last.report.steps || []) {
+            reportSteps.appendChild(
+              makeEl("li", "", "[" + (step.allowed ? "ALLOW" : "DENY") + "] " + step.tried + " -> " + step.response)
+            );
+          }
+          reportPanel.classList.add("visible");
+          return;
+        }
+        if (last.kind === "run") {
+          if (last.aborted) {
+            reportSummary.textContent = "Last task aborted: " + (last.abort_reason || "unknown reason");
+          } else if (last.summary) {
+            const s = last.summary;
+            reportSummary.textContent =
+              "Last task " + s.task_id + ": " + s.rounds + " round(s), " +
+              (s.final_violations || []).length + " violation(s), " +
+              (s.receipts_issued || 0) + " receipt(s).";
+            for (const [aid, info] of Object.entries(s.results || {})) {
+              const sign = info.delta >= 0 ? "+" : "";
+              reportSteps.appendChild(
+                makeEl(
+                  "li",
+                  "",
+                  aid + ": outcome=" + info.outcome + " p=" + info.p + " delta=" + sign + info.delta + " score=" + info.score
+                )
+              );
+            }
+          }
+          reportPanel.classList.add("visible");
+        }
+      }
+
+      function renderAgents(state) {
+        clearNode(agentsBody);
+        for (const agent of state.agents) {
+          const tr = document.createElement("tr");
+
+          const idTd = document.createElement("td");
+          idTd.appendChild(makeEl("span", "agent-id", agent.id));
+          idTd.appendChild(makeEl("span", "agent-sub", agent.name));
+          tr.appendChild(idTd);
+
+          tr.appendChild(makeEl("td", "", agent.owner_id));
+
+          const capTd = document.createElement("td");
+          const capRow = makeEl("div", "chip-row");
+          if (agent.capabilities.length === 0) {
+            capRow.appendChild(makeEl("span", "chip", "none"));
+          } else {
+            for (const cap of agent.capabilities) {
+              capRow.appendChild(makeEl("span", "chip", cap));
+            }
+          }
+          capTd.appendChild(capRow);
+          tr.appendChild(capTd);
+
+          const actTd = document.createElement("td");
+          const actRow = makeEl("div", "chip-row");
+          if (agent.allowed_actions.length === 0) {
+            actRow.appendChild(makeEl("span", "chip", "none"));
+          } else {
+            for (const act of agent.allowed_actions) {
+              actRow.appendChild(makeEl("span", "chip", act));
+            }
+          }
+          actTd.appendChild(actRow);
+          tr.appendChild(actTd);
+
+          const scoreColor =
+            agent.score > 0 ? "accent-emerald" : agent.score < 0 ? "accent-rose" : "";
+          tr.appendChild(makeEl("td", "score-cell " + scoreColor, Number(agent.score).toFixed(3)));
+
+          const statusTd = document.createElement("td");
+          statusTd.appendChild(makeEl("span", "status-pill status-" + agent.status, agent.status));
+          tr.appendChild(statusTd);
+
+          const ctrlTd = document.createElement("td");
+          const btnWrap = makeEl("div", "row-btns");
+          const toggleBtn = makeEl(
+            "button",
+            "mini-btn" + (agent.stopped ? "" : " warn"),
+            agent.stopped ? "Resume" : "Stop"
+          );
+          toggleBtn.type = "button";
+          toggleBtn.addEventListener("click", async () => {
+            try {
+              const endpoint = agent.stopped ? "/resume/" : "/stop/";
+              await postJson(endpoint + encodeURIComponent(agent.id));
+              setNotice((agent.stopped ? "Resumed " : "Stopped ") + agent.id + ".", false);
+              await refresh();
+            } catch (err) {
+              setNotice("Error: " + err.message, true);
+            }
+          });
+          btnWrap.appendChild(toggleBtn);
+
+          if (agent.quarantined || agent.score < state.min_score) {
+            const reinBtn = makeEl("button", "mini-btn", "Reinstate");
+            reinBtn.type = "button";
+            reinBtn.addEventListener("click", async () => {
+              try {
+                await postJson("/reinstate/" + encodeURIComponent(agent.id));
+                setNotice("Reinstated " + agent.id + " (score reset to 0).", false);
+                await refresh();
+              } catch (err) {
+                setNotice("Error: " + err.message, true);
+              }
+            });
+            btnWrap.appendChild(reinBtn);
+          }
+
+          ctrlTd.appendChild(btnWrap);
+          tr.appendChild(ctrlTd);
+          agentsBody.appendChild(tr);
+        }
+
+        stoppedBanner.textContent =
+          "stopped: " + (state.stopped.length > 0 ? state.stopped.join(", ") : "none");
+      }
+
+      function renderEvents(data) {
+        latestEvents = data.events || [];
+        logMeta.textContent =
+          "events.jsonl · " +
+          data.count +
+          " event(s) · " +
+          (data.valid ? "chain valid" : "CHAIN INVALID: " + (data.error || "error"));
+
+        clearNode(eventsBody);
+        if (latestEvents.length === 0) {
+          eventsBody.appendChild(makeEl("div", "ev-reason", "No events recorded yet."));
+          return;
+        }
+        const ordered = latestEvents.slice().reverse();
+        for (const ev of ordered) {
+          const row = makeEl("div", "ev-row");
+          row.appendChild(makeEl("span", "ev-seq", "#" + ev.seq));
+          const decClass =
+            ev.decision === "allow" ? "ev-allow" : ev.decision === "deny" ? "ev-deny" : "ev-info";
+          row.appendChild(makeEl("span", decClass, String(ev.decision).toUpperCase()));
+          row.appendChild(makeEl("span", "ev-actor", ev.actor));
+          row.appendChild(makeEl("span", "ev-action", ev.action));
+          row.appendChild(makeEl("span", "ev-reason", ev.reason));
+          eventsBody.appendChild(row);
+        }
+      }
+
+      function updateRunButtons(running) {
+        isRunning = Boolean(running);
+        document.getElementById("navRunBtn").disabled = isRunning;
+        document.getElementById("heroRunBtn").disabled = isRunning;
+        for (const btn of document.querySelectorAll("[data-attack]")) {
+          btn.disabled = isRunning;
+        }
+      }
+
+      async function triggerRun() {
+        const delayVal = Number(delayInput.value);
+        const clamped = Number.isFinite(delayVal) ? Math.min(Math.max(delayVal, 0), 10) : 0.5;
+        try {
+          await postJson("/run?delay=" + encodeURIComponent(String(clamped)));
+          setNotice("Started task run (delay=" + clamped + "s). Stop remains active.", false);
+          await refresh();
+        } catch (err) {
+          setNotice("Error starting run: " + err.message, true);
+        }
+      }
+
+      async function refresh() {
+        try {
+          const [stateRes, eventsRes] = await Promise.all([fetch("/state"), fetch("/events")]);
+          if (!stateRes.ok || !eventsRes.ok) {
+            throw new Error("API error while polling state/events");
+          }
+          const state = await stateRes.json();
+          const events = await eventsRes.json();
+
+          updateRunButtons(state.running);
+          runBadge.textContent = state.running
+            ? "RUNNING · " + String(state.run_kind || "").toUpperCase()
+            : "IDLE";
+
+          if (state.last_error) {
+            setNotice("Last run error: " + state.last_error, true);
+          }
+
+          opStatus.classList.toggle("invalid", !state.log_valid);
+          opStatusText.textContent = !state.log_valid
+            ? "Event Chain Compromised"
+            : state.running
+            ? "Run In Progress"
+            : "All Systems Operational";
+
+          const sig = JSON.stringify({
+            running: state.running,
+            run_kind: state.run_kind,
+            count: events.count,
+            valid: events.valid,
+            stopped: state.stopped,
+            scores: state.agents.map((a) => [a.id, a.score, a.status]),
+            last: state.finished_at,
+          });
+          if (sig !== lastSignature) {
+            lastSignature = sig;
+            renderTicker(state);
+            renderAgents(state);
+            renderEvents(events);
+            renderReport(state);
+          }
+        } catch (err) {
+          setNotice("Polling failed: " + err.message, true);
+        }
+      }
+
+      document.getElementById("navRunBtn").addEventListener("click", triggerRun);
+      document.getElementById("heroRunBtn").addEventListener("click", triggerRun);
+
+      async function stopAll() {
+        try {
+          await postJson("/stop/all");
+          setNotice("Stop flag set for all agents.", false);
+          await refresh();
+        } catch (err) {
+          setNotice("Error: " + err.message, true);
+        }
+      }
+
+      document.getElementById("heroStopAllBtn").addEventListener("click", stopAll);
+      document.getElementById("stopAllBtn").addEventListener("click", stopAll);
+
+      document.getElementById("resumeAllBtn").addEventListener("click", async () => {
+        try {
+          await postJson("/resume/all");
+          setNotice("Cleared stop flag for all agents.", false);
+          await refresh();
+        } catch (err) {
+          setNotice("Error: " + err.message, true);
+        }
+      });
+
+      for (const btn of document.querySelectorAll("[data-attack]")) {
+        btn.addEventListener("click", async () => {
+          const name = btn.getAttribute("data-attack");
+          try {
+            await postJson("/attack/" + encodeURIComponent(name));
+            setNotice("Started attack: " + name + " (from fresh state).", false);
+            await refresh();
+          } catch (err) {
+            setNotice("Error starting attack: " + err.message, true);
+          }
+        });
+      }
+
+      document.getElementById("copyLogBtn").addEventListener("click", async () => {
+        const text = latestEvents
+          .map((e) => "#" + e.seq + " [" + e.decision.toUpperCase() + "] " + e.actor + " " + e.action + " - " + e.reason)
+          .join("\n");
+        try {
+          await navigator.clipboard.writeText(text);
+          setNotice("Copied event log to clipboard.", false);
+        } catch (_) {
+          setNotice("Clipboard permission unavailable in this browser.", true);
+        }
+      });
+
+      refresh();
+      setInterval(refresh, 1000);
+    })();
+  </script>
+</body>
+</html>
+
