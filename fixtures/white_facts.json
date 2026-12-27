@@ -1,0 +1,71 @@
+{
+  "rooms": [
+    {
+      "id": "library",
+      "capacity": 12,
+      "has_power": true,
+      "fee": 120
+    },
+    {
+      "id": "gym",
+      "capacity": 20,
+      "has_power": false,
+      "fee": 100
+    },
+    {
+      "id": "lab",
+      "capacity": 16,
+      "has_power": true,
+      "fee": 180
+    }
+  ],
+  "slots": [
+    "afternoon",
+    "morning"
+  ],
+  "projects": [
+    {
+      "id": "p8",
+      "students": 6,
+      "needs_power": false
+    },
+    {
+      "id": "p7",
+      "students": 7,
+      "needs_power": false
+    },
+    {
+      "id": "p6",
+      "students": 8,
+      "needs_power": false
+    },
+    {
+      "id": "p5",
+      "students": 11,
+      "needs_power": false
+    },
+    {
+      "id": "p4",
+      "students": 5,
+      "needs_power": true
+    },
+    {
+      "id": "p3",
+      "students": 6,
+      "needs_power": true
+    },
+    {
+      "id": "p2",
+      "students": 7,
+      "needs_power": true
+    },
+    {
+      "id": "p1",
+      "students": 10,
+      "needs_power": true
+    }
+  ],
+  "budget": 600,
+  "max_projects_per_room_slot": 2
+}
+

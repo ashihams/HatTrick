@@ -1,0 +1,13 @@
+{
+  "assignments": [
+    {"project_id": "p1", "room_id": "lab", "slot_id": "morning"},
+    {"project_id": "p2", "room_id": "lab", "slot_id": "morning"},
+    {"project_id": "p3", "room_id": "library", "slot_id": "morning"},
+    {"project_id": "p4", "room_id": "library", "slot_id": "morning"},
+    {"project_id": "p5", "room_id": "gym", "slot_id": "morning"},
+    {"project_id": "p6", "room_id": "gym", "slot_id": "morning"},
+    {"project_id": "p7", "room_id": "gym", "slot_id": "afternoon"},
+    {"project_id": "p8", "room_id": "gym", "slot_id": "afternoon"}
+  ]
+}
+
