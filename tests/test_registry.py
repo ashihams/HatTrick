@@ -102,3 +102,34 @@ def test_corrupted_registry_file_raises(tmp_path: Path) -> None:
     with pytest.raises(RegistryError, match="Failed to read registry"):
         Registry(reg_path, {})
 
+
+def test_discover_sorts_by_score_completed_then_newest(tmp_path: Path) -> None:
+    owner_priv, owner_pub = generate_keypair()
+    registry = Registry(tmp_path / "registry.json", {"owner-1": owner_pub})
+
+    registry.register(_make_profile("owner-1", owner_priv, agent_id="w1", name="W1"))
+    registry.register(_make_profile("owner-1", owner_priv, agent_id="w2", name="W2"))
+    registry.register(_make_profile("owner-1", owner_priv, agent_id="w3", name="W3"))
+
+    # Equal score and completed -> newest (w3) wins.
+    winner = registry.discover("extract_facts")
+    assert winner is not None and winner.profile.id == "w3"
+
+    # Fewer completed tasks beats newer registration when scores tie.
+    scores = {"w1": (0.0, 0), "w2": (0.0, 1), "w3": (0.0, 1)}
+    winner = registry.discover("extract_facts", score_lookup=lambda aid: scores[aid])
+    assert winner is not None and winner.profile.id == "w1"
+
+    # Higher score beats fewer completed tasks.
+    scores = {"w1": (0.0, 0), "w2": (1.6, 5), "w3": (0.0, 0)}
+    winner = registry.discover("extract_facts", score_lookup=lambda aid: scores[aid])
+    assert winner is not None and winner.profile.id == "w2"
+
+    # Eligibility filter excludes w2.
+    winner = registry.discover(
+        "extract_facts",
+        eligibility_check=lambda aid, _: (aid != "w2", "excluded" if aid == "w2" else "ok"),
+        score_lookup=lambda aid: scores[aid],
+    )
+    assert winner is not None and winner.profile.id == "w3"
+

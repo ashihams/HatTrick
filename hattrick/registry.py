@@ -4,13 +4,16 @@ from __future__ import annotations
 
 import json
 import time
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from pydantic import BaseModel, ConfigDict, ValidationError
 
 from hattrick.identity import is_valid_public_key, sign_dict, verify_dict, write_text_atomic
+
+if TYPE_CHECKING:
+    from hattrick.log import EventLog
 
 
 class RegistryError(ValueError):
@@ -183,4 +186,78 @@ class Registry:
             for entry in self._entries.values()
             if capability in entry.profile.capabilities
         ]
+
+    def discover(
+        self,
+        capability: str,
+        *,
+        action: str | None = None,
+        eligibility_check: Callable[[str, str], tuple[bool, str]] | None = None,
+        score_lookup: Callable[[str], tuple[float, int]] | None = None,
+        event_log: EventLog | None = None,
+        actor: str = "discovery",
+    ) -> RegistryEntry | None:
+        """Select the best eligible agent for capability and log candidates/selection.
+
+        Sort order: score (high first), completed tasks (few first), registration time (newest first).
+        """
+        target_action = capability if action is None else action
+        raw_candidates = self.find_by_capability(capability)
+        eligible: list[tuple[tuple[float, int, float], RegistryEntry, float, int]] = []
+        summaries: list[dict[str, Any]] = []
+
+        for entry in raw_candidates:
+            agent_id = entry.profile.id
+            if eligibility_check is not None:
+                allowed, reason = eligibility_check(agent_id, target_action)
+            else:
+                allowed = target_action in entry.profile.allowed_actions
+                reason = "eligible" if allowed else f"action {target_action!r} not in allowed_actions"
+
+            score, completed = score_lookup(agent_id) if score_lookup is not None else (0.0, 0)
+            summaries.append(
+                {
+                    "id": agent_id,
+                    "eligible": allowed,
+                    "reason": reason,
+                    "score": score,
+                    "completed_tasks": completed,
+                    "registered_at": entry.registered_at,
+                }
+            )
+            if allowed:
+                sort_key = (-score, completed, -entry.registered_at)
+                eligible.append((sort_key, entry, score, completed))
+
+        eligible.sort(key=lambda item: item[0])
+        if not eligible:
+            if event_log is not None:
+                event_log.append(
+                    actor=actor,
+                    action=f"discover:{capability}",
+                    decision="deny",
+                    reason=f"no eligible agent for capability {capability!r}",
+                    details={"capability": capability, "action": target_action, "candidates": summaries},
+                )
+            return None
+
+        _, winner, win_score, win_completed = eligible[0]
+        win_reason = (
+            f"selected {winner.profile.id} (score={win_score}, "
+            f"completed={win_completed}, registered_at={winner.registered_at:.6f})"
+        )
+        if event_log is not None:
+            event_log.append(
+                actor=actor,
+                action=f"discover:{capability}",
+                decision="allow",
+                reason=win_reason,
+                details={
+                    "capability": capability,
+                    "action": target_action,
+                    "winner": winner.profile.id,
+                    "candidates": summaries,
+                },
+            )
+        return winner.model_copy(deep=True)
 
