@@ -80,16 +80,12 @@ def canonical_log_hash(events_path: Path) -> bytes:
 
 def owner_evm_address(session_id: str, owner_id: str) -> str:
     """Derive a deterministic non-zero address-only EVM identity for an owner (no private key)."""
+    from eth_utils import to_checksum_address
+
     raw = hashlib.sha256(f"owner:{session_id}:{owner_id}".encode("utf-8")).digest()[:20]
     if raw == b"\x00" * 20:
         raw = b"\x01" + b"\x00" * 19
-    hex_addr = raw.hex()
-    keccak = hashlib.sha3_256(hex_addr.encode("ascii")).hexdigest()
-    checksummed = "0x" + "".join(
-        ch.upper() if ch.isalpha() and int(keccak[i], 16) >= 8 else ch
-        for i, ch in enumerate(hex_addr)
-    )
-    return checksummed
+    return to_checksum_address("0x" + raw.hex())
 
 
 def score_to_thousandths(delta: float) -> int:

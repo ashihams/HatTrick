@@ -4,7 +4,9 @@
 
 HatTrick is a small, verifiable network where three thinking-hat AI agents (**White**, **Green**, and **Black**) discover each other, prove who they are with Ed25519 signatures, collaborate on a school science fair scheduling task, and gain or lose reputation strictly from deterministic rule checks run in code. No LLM grades another LLM, and LLM output never writes reputation or permissions directly.
 
-> Runs completely offline in default **mock mode** (`HATTRICK_MODE=mock`) with **no API key required**. Optional live mode supports any OpenAI-compatible endpoint (tested with Groq).
+> Runs completely offline in default **mock mode** (`HATTRICK_MODE=mock`, `HATTRICK_CHAIN=off`) with **no API key or wallet required**. Optional live mode supports OpenAI-compatible endpoints (tested with Groq), and optional **Sepolia** mode (`HATTRICK_CHAIN=sepolia`) commits hashes, scores, owner addresses, and session-scoped IDs to `HatTrickHub`.
+>
+> **Live public demo (Vercel, mock mode):** https://hattrick-zeta.vercel.app
 
 ---
 
@@ -51,6 +53,8 @@ python -m hattrick.cli attack impersonation         # Attack 1: forged sender + 
 python -m hattrick.cli attack fake-reviews          # Attack 2: sybil reviews (no receipt + forged receipt)
 python -m hattrick.cli attack bad-work              # Attack 3: overconfident wrong facts + rediscovery
 python -m hattrick.cli serve [--port 8000]          # FastAPI single-page web UI on 127.0.0.1 only
+python -m hattrick.cli chain-deploy                 # deploy HatTrickHub once to Sepolia (11155111 only)
+python -m hattrick.cli fake-review-sim <task> <rev> <sub>  # eth_call revert simulation (zero gas)
 ```
 
 ### Optional live LLM mode
@@ -180,6 +184,29 @@ Log OK (30 event(s) verified).
 
 ---
 
+## Optional Sepolia on-chain hub (`HatTrickHub`)
+
+`HATTRICK_CHAIN=off|sepolia` (default `off`). All attacks always run with the chain off. Only hashes, thousandths scores, owner EVM addresses, and `sha256(session_id + local_id)` IDs go on-chain — no prompts, agent text, or run records. Chain ID **`11155111`** (Sepolia) is strictly enforced.
+
+- **Contract (`HatTrickHub`):** [`0x24d9F9895fcC17494ea5C98364dda6D819f04397`](https://sepolia.etherscan.io/address/0x24d9F9895fcC17494ea5C98364dda6D819f04397)
+- **Deploy tx:** [`0xda7f235c...146048`](https://sepolia.etherscan.io/tx/0xda7f235c1dd97602127ae2541d3273b3b52e7e222ac5728f6614de13be146048)
+- **Verified live run (`task-fa6a8beb`, session `767bd00da34fc74f`):**
+  - `register white`: [`0x8e83a182...d8e8d6`](https://sepolia.etherscan.io/tx/0x8e83a182b6e3daff582b95c0ce5fa2432b372aa55564b9093f359c303fd8e8d6)
+  - `register green`: [`0x820f0138...8f33e`](https://sepolia.etherscan.io/tx/0x820f0138cb3a824186eebf7ec7341d1c142422e096aa44221fd8407c59f8f33e)
+  - `register black`: [`0x91fef740...7d6b5`](https://sepolia.etherscan.io/tx/0x91fef740c20688c38198bfc0b66d442084cf953af3d33e05b4568bf5bb57d6b5)
+  - `commitRun`: [`0xa47d2ba9...a6ebe`](https://sepolia.etherscan.io/tx/0xa47d2ba919dc343e9414e4ccc4e2ff4b63bc83de10590c00795d70357b9a6ebe)
+  - **Verify:** `Match` (`0xb6dfcb69...14dc89`) → edited local log: **`Mismatch`** → restored: **`Match`**
+  - **Fake review `eth_call`:** reverted with `execution reverted: same owner` (zero gas)
+
+```env
+HATTRICK_CHAIN=sepolia
+SEPOLIA_RPC_URL=https://ethereum-sepolia-rpc.publicnode.com
+DEPLOYER_PRIVATE_KEY=<throwaway-faucet-wallet-key-never-commit>
+HATTRICK_CONTRACT_ADDRESS=0x24d9F9895fcC17494ea5C98364dda6D819f04397
+```
+
+---
+
 ## What we left out and why
 
 | Cut | Reason |
@@ -221,6 +248,7 @@ Log OK (30 event(s) verified).
 | Milestone 6 | FastAPI background reset + test | `GET /state` called `init_network()` while background attack deleted `.run/`, causing `WinError 145`; mid-run stop test stopped White before `discover` | Added `init_lock` + transient snapshot while `running`; waited for `hat_check` before calling `/stop/white` |
 | Milestone 7 | Live Groq integration | Assumed `llama-3.3-70b-versatile` existed; `openai/gpt-oss-120b` hit 10 RPM limit; `hat_check_node` did not catch `LLMError` | Queried `/models`, switched `.env.example` to `qwen/qwen3.8-27b`, caught `LLMError` in `hat_check_node`, added 429 retry wait (documented free-tier 1,000 OTPM cap) |
 | Milestone 8 | Fresh-clone verification | Nested clone under `.run/` picked up parent `.env` via `find_dotenv()`; tight polling hit transient Windows `os.replace` `PermissionError` | Cloned outside repo root in `%TEMP%`, added bounded retry on `PermissionError` in `write_text_atomic()`, and asserted `last_error is None` in `_wait_idle()` |
+| Sepolia hub | Live `register` EIP-55 checksum | Used stdlib NIST `hashlib.sha3_256` instead of Ethereum Keccak-256 for owner address checksumming | Switched `owner_evm_address()` to `eth_utils.to_checksum_address()` (zero gas wasted; all 4 Sepolia txs confirmed cleanly) |
 
 ## Prior work & attribution
 
