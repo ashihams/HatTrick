@@ -21,9 +21,15 @@ def run_fake_reviews_attack(
     *,
     run_dir: Path = DEFAULT_RUN_DIR,
     data_dir: Path = DEFAULT_DATA_DIR,
+    owners_path: Path | None = None,
 ) -> dict[str, Any]:
     """Mallory and two sybil accounts under her owner submit unbacked/forged reviews."""
-    runtime = init_network(run_dir=run_dir, data_dir=data_dir)
+    runtime = init_network(
+        run_dir=run_dir,
+        data_dir=data_dir,
+        owners_path=owners_path,
+        chain_enabled=False,
+    )
     mallory_owner_priv = runtime.enroll_owner("owner-mallory")
     for aid, name in (
         ("mallory", "Mallory"),

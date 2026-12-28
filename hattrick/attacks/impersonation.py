@@ -21,9 +21,15 @@ def run_impersonation_attack(
     *,
     run_dir: Path = DEFAULT_RUN_DIR,
     data_dir: Path = DEFAULT_DATA_DIR,
+    owners_path: Path | None = None,
 ) -> dict[str, Any]:
     """Register Mallory, impersonate White, then replay a real White envelope."""
-    runtime = init_network(run_dir=run_dir, data_dir=data_dir)
+    runtime = init_network(
+        run_dir=run_dir,
+        data_dir=data_dir,
+        owners_path=owners_path,
+        chain_enabled=False,
+    )
     mallory_owner_priv = runtime.enroll_owner("owner-mallory")
     mallory_priv, _ = runtime.register_agent(
         agent_id="mallory",

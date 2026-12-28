@@ -1,7 +1,8 @@
-"""FastAPI server for the HatTrick single-page control UI (127.0.0.1 only)."""
+"""FastAPI server for the HatTrick single-page control UI (127.0.0.1 locally or serverless)."""
 
 from __future__ import annotations
 
+import os
 import threading
 import time
 from collections.abc import Callable
@@ -12,6 +13,7 @@ from fastapi import FastAPI, HTTPException, Query
 from fastapi.responses import HTMLResponse, JSONResponse
 
 from hattrick.attacks import run_attack
+from hattrick.chain import ChainError, etherscan_address_url, etherscan_tx_url
 from hattrick.ledger import MIN_SCORE
 from hattrick.llm import DEFAULT_FIXTURES_DIR
 from hattrick.orchestrator import (
@@ -45,9 +47,13 @@ def create_app(
     run_dir: Path = DEFAULT_RUN_DIR,
     data_dir: Path = DEFAULT_DATA_DIR,
     fixtures_dir: Path = DEFAULT_FIXTURES_DIR,
+    owners_path: Path | None = None,
     default_delay: float = 0.0,
+    sync_runs: bool | None = None,
 ) -> FastAPI:
     """Create a FastAPI app sharing .run/ state with the CLI."""
+    resolved_owners_path = (data_dir / "owners.json") if owners_path is None else owners_path
+    use_sync_runs = bool(os.getenv("VERCEL")) if sync_runs is None else sync_runs
     app = FastAPI(title="HatTrick", version="0.1.0")
     run_lock = threading.Lock()
     state_lock = threading.Lock()
@@ -67,21 +73,33 @@ def create_app(
             and (run_dir / "ledger.json").exists()
             and (run_dir / "control.json").exists()
             and (run_dir / "nonces.json").exists()
-            and (data_dir / "owners.json").exists()
+            and resolved_owners_path.exists()
         )
 
     def _ensure_runtime(*, allow_init: bool = True) -> NetworkRuntime | None:
         if _runtime_ready():
-            return load_network(run_dir=run_dir, data_dir=data_dir)
+            return load_network(
+                run_dir=run_dir,
+                data_dir=data_dir,
+                owners_path=resolved_owners_path,
+            )
         if not allow_init:
             return None
         with init_lock:
             if _runtime_ready():
-                return load_network(run_dir=run_dir, data_dir=data_dir)
+                return load_network(
+                    run_dir=run_dir,
+                    data_dir=data_dir,
+                    owners_path=resolved_owners_path,
+                )
             with state_lock:
                 if job_state["running"]:
                     return None
-            return init_network(run_dir=run_dir, data_dir=data_dir)
+            return init_network(
+                run_dir=run_dir,
+                data_dir=data_dir,
+                owners_path=resolved_owners_path,
+            )
 
     def _launch_background(kind: str, fn: Callable[[], dict[str, Any]]) -> JSONResponse:
         if not run_lock.acquire(blocking=False):
@@ -98,6 +116,25 @@ def create_app(
             job_state["started_at"] = time.time()
             job_state["finished_at"] = None
             job_state["last_error"] = None
+
+        if use_sync_runs:
+            try:
+                result = fn()
+                with state_lock:
+                    job_state["last_result"] = result
+                return JSONResponse(
+                    status_code=200,
+                    content={"status": "completed", "kind": kind, "result": result},
+                )
+            except Exception as exc:
+                with state_lock:
+                    job_state["last_error"] = str(exc)
+                return JSONResponse(status_code=500, content={"error": str(exc)})
+            finally:
+                with state_lock:
+                    job_state["running"] = False
+                    job_state["finished_at"] = time.time()
+                run_lock.release()
 
         def _worker() -> None:
             try:
@@ -116,6 +153,68 @@ def create_app(
         thread = threading.Thread(target=_worker, name=f"hattrick-{kind}", daemon=True)
         thread.start()
         return JSONResponse(status_code=202, content={"status": "started", "kind": kind})
+
+    def _empty_chain_payload() -> dict[str, Any]:
+        return {
+            "chain_mode": "off",
+            "contract_address": None,
+            "contract_url": None,
+            "owners_etherscan": {},
+            "txs": [],
+            "verify_status": "Not verified",
+            "verify_detail": "Sepolia chain is off",
+        }
+
+    def _chain_payload(runtime: NetworkRuntime) -> dict[str, Any]:
+        if runtime.chain is None:
+            return _empty_chain_payload()
+        try:
+            cstate = runtime.chain.load_state()
+        except ChainError as exc:
+            return {
+                "chain_mode": "sepolia",
+                "contract_address": None,
+                "contract_url": None,
+                "owners_etherscan": {},
+                "txs": [],
+                "verify_status": "Not verified",
+                "verify_detail": str(exc),
+            }
+        addr = cstate.get("contract_address") or None
+        owners_links = {
+            oid: etherscan_address_url(evm_addr)
+            for oid, evm_addr in cstate.get("owners", {}).items()
+            if isinstance(evm_addr, str) and evm_addr.startswith("0x")
+        }
+        txs_out = []
+        for item in reversed(cstate.get("txs", [])):
+            tx_hash = item.get("tx_hash")
+            txs_out.append(
+                {
+                    "kind": item.get("kind"),
+                    "label": item.get("label"),
+                    "status": item.get("status"),
+                    "tx_hash": tx_hash,
+                    "url": etherscan_tx_url(tx_hash) if tx_hash else None,
+                    "error": item.get("error"),
+                }
+            )
+        local_scores = runtime.ledger.local_scores()
+        for entry in runtime.registry.list_entries():
+            local_scores.setdefault(entry.profile.id, 0.0)
+        verify = runtime.chain.verify_run(
+            events_path=runtime.event_log.path,
+            local_scores=local_scores,
+        )
+        return {
+            "chain_mode": "sepolia",
+            "contract_address": addr,
+            "contract_url": etherscan_address_url(addr) if addr else None,
+            "owners_etherscan": owners_links,
+            "txs": txs_out,
+            "verify_status": verify["status"],
+            "verify_detail": verify["detail"],
+        }
 
     @app.get("/", response_class=HTMLResponse)
     def index() -> HTMLResponse:
@@ -136,6 +235,7 @@ def create_app(
                     "log_valid": True,
                     "log_count": 0,
                     "log_error": None,
+                    **_empty_chain_payload(),
                     **snap,
                 }
             stopped = runtime.control.read_stopped()
@@ -160,6 +260,7 @@ def create_app(
                     }
                 )
             verify = runtime.event_log.verify()
+            chain_info = _chain_payload(runtime)
         except (OSError, ValueError):
             if snap["running"]:
                 return {
@@ -169,6 +270,7 @@ def create_app(
                     "log_valid": True,
                     "log_count": 0,
                     "log_error": None,
+                    **_empty_chain_payload(),
                     **snap,
                 }
             raise
@@ -181,6 +283,7 @@ def create_app(
             "log_valid": verify.valid,
             "log_count": verify.count,
             "log_error": verify.error,
+            **chain_info,
             **snap,
         }
 
@@ -217,10 +320,15 @@ def create_app(
         delay: float = Query(default=default_delay, ge=0.0, le=10.0),
     ) -> JSONResponse:
         _ensure_runtime()
+        effective_delay = 0.0 if use_sync_runs else delay
 
         def _do_run() -> dict[str, Any]:
-            runtime = load_network(run_dir=run_dir, data_dir=data_dir)
-            result = run_task(runtime, fixtures_dir=fixtures_dir, delay=delay)
+            runtime = load_network(
+                run_dir=run_dir,
+                data_dir=data_dir,
+                owners_path=resolved_owners_path,
+            )
+            result = run_task(runtime, fixtures_dir=fixtures_dir, delay=effective_delay)
             return {
                 "kind": "run",
                 "aborted": bool(result.get("aborted")),
@@ -238,7 +346,6 @@ def create_app(
                 status_code=404,
                 detail=f"Unknown attack {name!r}; expected impersonation, fake-reviews, or bad-work",
             )
-        # Ensure run_dir exists before launching; attack itself resets state cleanly.
         with init_lock:
             pass
 
@@ -249,6 +356,7 @@ def create_app(
                     run_dir=run_dir,
                     data_dir=data_dir,
                     fixtures_dir=fixtures_dir,
+                    owners_path=resolved_owners_path,
                 )
             return {"kind": f"attack:{normalized}", "report": report}
 
@@ -268,6 +376,17 @@ def create_app(
             decision="info",
             reason=f"human stopped {agent}",
         )
+        if runtime.chain is not None:
+            targets = (
+                [e.profile.id for e in runtime.registry.list_entries()]
+                if agent == "all"
+                else [agent]
+            )
+            for aid in targets:
+                try:
+                    runtime.chain.set_revoked(aid, True)
+                except ChainError:
+                    pass
         return {"stopped": sorted(runtime.control.read_stopped())}
 
     @app.post("/resume/{agent}")
@@ -284,6 +403,17 @@ def create_app(
             decision="info",
             reason=f"human resumed {agent}",
         )
+        if runtime.chain is not None:
+            targets = (
+                [e.profile.id for e in runtime.registry.list_entries()]
+                if agent == "all"
+                else [agent]
+            )
+            for aid in targets:
+                try:
+                    runtime.chain.set_revoked(aid, False)
+                except ChainError:
+                    pass
         return {"stopped": sorted(runtime.control.read_stopped())}
 
     @app.post("/reinstate/{agent}")
@@ -303,4 +433,3 @@ def create_app(
         return {"agent": agent, "record": rec.model_dump()}
 
     return app
-

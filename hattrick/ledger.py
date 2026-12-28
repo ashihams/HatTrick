@@ -6,6 +6,7 @@ import json
 import math
 import threading
 import time
+from collections.abc import Callable
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -124,9 +125,16 @@ def verify_receipt(receipt: Receipt, network_public_key: str) -> bool:
 class Ledger:
     """File-backed reputation ledger writable only by network code."""
 
-    def __init__(self, path: Path, network_public_key: str) -> None:
+    def __init__(
+        self,
+        path: Path,
+        network_public_key: str,
+        *,
+        on_accepted_review: Callable[[str, str, str], None] | None = None,
+    ) -> None:
         self.path = path
         self.network_public_key = network_public_key
+        self._on_accepted_review = on_accepted_review
         self._lock = threading.Lock()
         self._state = _LedgerState()
         self.load()
@@ -183,6 +191,12 @@ class Ledger:
         with self._lock:
             self._load_unlocked()
             return {k: v.model_copy() for k, v in self._state.records.items()}
+
+    def local_scores(self) -> dict[str, float]:
+        """Return a mapping of agent_id -> local score."""
+        with self._lock:
+            self._load_unlocked()
+            return {k: v.score for k, v in self._state.records.items()}
 
     def settle_task(self, agent_id: str, outcome: int, p: float) -> tuple[float, AgentRecord]:
         """Apply the Brier-based reputation delta for a checked task outcome."""
@@ -291,13 +305,17 @@ class Ledger:
                 )
             )
             self._save_unlocked()
-            return ReviewResult(
-                accepted=True,
-                reason="valid receipt, distinct owners, first review",
-                reviewer_delta=0.0,
-                subject_delta=VALID_REVIEW_BONUS,
-                same_owner=False,
-            )
+
+        if self._on_accepted_review is not None:
+            self._on_accepted_review(receipt.task_id, reviewer_id, subject_id)
+
+        return ReviewResult(
+            accepted=True,
+            reason="valid receipt, distinct owners, first review",
+            reviewer_delta=0.0,
+            subject_delta=VALID_REVIEW_BONUS,
+            same_owner=False,
+        )
 
     def reinstate(self, agent_id: str) -> AgentRecord:
         """Clear quarantine and reset a quarantined or below-threshold agent to score 0."""
@@ -311,4 +329,3 @@ class Ledger:
                 record.score = 0.0
             self._save_unlocked()
             return record.model_copy()
-

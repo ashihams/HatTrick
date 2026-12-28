@@ -1,7 +1,9 @@
 .run/
 .venv/
 .env
+.vercel/
 __pycache__/
 *.py[cod]
 .pytest_cache/
 
+.vercel
