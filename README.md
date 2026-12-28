@@ -178,13 +178,13 @@ No per-agent subclass is created—HatTrick reuses `WhiteAgent`, `GreenAgent`, a
 
 ## Core mechanisms
 
-- **Planner-first Contract Net selection (`hattrick/orchestrator.py`):** Task declares `("plan", "extract_facts", "review")`. The gate filters out agents lacking permission (`black-4`), stopped/revoked, quarantined, below `-4.0`, or already failed in the run. Eligible candidates return one short signed bid for `p`, ranked by `(-score, -p, completed_tasks, -registered_at)`. Full 3-prompt hat checks run **only for the three winners**, and their `p` is staked. Failing agents settle immediately and are replaced (max 2 replacements per capability).
-- **Fail-closed action gate (`hattrick/gate.py`):** Runs **before and after** every model call: (1) local stop flag / Sepolia `is_revoked()`, (2) Ed25519 signature over canonical sorted JSON + `±60s` window + single-use nonce, (3) `allowed_actions`, (4) not quarantined & `score >= -4.0`. Any missing/corrupt state or audit-log failure returns `deny`. Resuming one agent while `"all"` is stopped expands the global flag into per-agent stops for the remaining agents.
+- **Planner-first Contract Net selection (`hattrick/orchestrator.py`):** Task declares `("plan", "extract_facts", "review")`. The gate filters out agents lacking permission (`black-4`), stopped/revoked, quarantined, at or below `-4.0` (`score <= -4.0`), or already failed in the run. Eligible candidates return one short signed bid for `p`, ranked by `(-score, -p, completed_tasks, -registered_at)`. Full 3-prompt hat checks run **only for the three winners**, and their `p` is staked. Failing agents settle immediately and are replaced (max 2 replacements per capability).
+- **Fail-closed action gate (`hattrick/gate.py`):** Runs **before and after** every model call: (1) local stop flag / Sepolia `is_revoked()`, (2) Ed25519 signature over canonical sorted JSON + `±60s` window + single-use nonce, (3) `allowed_actions`, (4) not quarantined & `score > -4.0` (`<= -4.0` excluded across `gate.py`, `cli.py`, `ledger.py`, `server.py`, and dashboard `Reinstate`). Any missing/corrupt state or audit-log failure returns `deny`. Resuming one agent while `"all"` is stopped expands the global flag into per-agent stops for the remaining agents.
 - **Gated read-only tools (`hattrick/tools.py`):** No agent receives `truth.json`, the checker, or write access. Every call passes a signed `tool_call` gate check, logs allow/deny, and obeys **`MAX_TOOL_CALLS_PER_TURN = 6`**. Black's `get_room(id)` reads White's verified facts only.
 - **Checker-written failure memory (`hattrick/memory.py`):** Failed checks write `(agent_id, task_type, rule, ts)` into `.run/memory.json` strictly from checker output (never model text). Each winner's last 3 failures are injected into its next hat-check prompts and shown as rose chips on the dashboard.
 - **Brier-inspired reputation (`hattrick/ledger.py`):**
   `delta = 10 * (0.2 - (outcome - p)^2)` with `p` clamped to `[0.50, 0.99]`.
-  - Pass at `p=0.90`: **`+1.900`** · Fail at `p=0.90`: **`-6.100`** (excluded `< -4.0`) · Bad White fail at `p=0.95`: **`-7.025`**.
+  - Pass at `p=0.90`: **`+1.900`** · Fail at `p=0.90`: **`-6.100`** (excluded `<= -4.0`) · Bad White fail at `p=0.95`: **`-7.025`**.
   - Impersonation culprit: **`-10.000`** (quarantined; claimed sender untouched) · Replay: denied, no penalty.
   - Peer review: **`+0.500`** only with network-signed receipt, distinct owners, and first review for `(reviewer, subject)`; rejected reviews penalize **`-2.000`** (subject too if same owner).
 
@@ -207,23 +207,23 @@ Science fair scheduling brief (`data/brief.md`, hidden `data/truth.json`): 3 roo
 Split into two zero-build HTML/CSS/JS pages served with `Cache-Control: no-store` and strictly **`textContent`**-only DOM rendering (no `innerHTML`):
 
 - **`GET /`** — landing page with live metrics ticker, architecture overview, and protocol snippet.
-- **`GET /dashboard`** — live control dashboard with clean reload state (`hasFreshResult`), 10 profile cards (`SELECTED` highlights and failure chips), Contract Net bid ranking, 3 reproducible attacks, hash-chained `events.jsonl` stream, and Sepolia Etherscan verification panel.
+- **`GET /dashboard`** — live control dashboard with clean reload state (`hasFreshResult`), `localStorage` persistence of the last completed serverless run (`hattrick:last-serverless-run:v1`), 10 profile cards (`SELECTED` highlights, failure chips, `Reinstate` for quarantined or `score <= -4.0`), Contract Net bid ranking, 3 reproducible attacks, hash-chained `events.jsonl` stream, and Sepolia Etherscan verification panel.
 
 Endpoints: `GET /`, `GET /dashboard`, `GET /snapshot` (atomic `{state, events}` read under `RLock`, polled `400ms` while running / `1000ms` idle), `GET /state`, `GET /events`, `POST /run`, `POST /attack/{name}`, `POST /stop/{agent}`, `POST /resume/{agent}` (returns `{stopped, chain_synced, chain_txs}`), `POST /reinstate/{agent}`.
 
 ---
 
-## Attack results
+## Attack results (scripted mock runs)
 
-All three attacks reset from fresh state (`HATTRICK_CHAIN=off`) and keep `events.jsonl` valid:
+All three attacks run on deterministic mock fixtures (`HATTRICK_MODE=mock`, `HATTRICK_CHAIN=off`), reset from fresh state, and keep `events.jsonl` valid. *(Two distinct colluding owners trading `+0.500` reviews after real tasks are not tested.)*
 
 | Attack | Attacker Action | Network Response | Reputation Before → After |
 |---|---|---|---|
-| **Impersonation & Replay** | `mallory` spoofs `white-3` with her key, then replays a captured real `white-3` message | Forgery caught by key scan; replay denied on reused nonce | `mallory`: `0.000 → -10.000` (quarantined); `white-3`: `0.000` |
-| **Fake Reviews** | `sybil_1` & `sybil_2` (same owner) review `mallory` with missing & forged receipts | Both rejected; same-owner rule penalizes subject | `mallory`: `0.000 → -4.000`; `sybil_1`/`sybil_2`: `-2.000` each; `white-3`: `0.000` |
-| **Bad Work** | `bad_white` stakes `p=0.95`, returns `lab` capacity `99` instead of `16` | Checker fails & excludes `< -4.0`; rediscovers `white-3`; 2 rounds (`0` violations) | `bad_white`: `0.000 → -7.025`; `white-3`/`green-3`/`black-3`: `+1.900` |
+| **Impersonation & Replay** *(mock)* | `mallory` spoofs `white-3` with her key, then replays a captured real `white-3` message | Forgery caught by key scan; replay denied on reused nonce | `mallory`: `0.000 → -10.000` (quarantined); `white-3`: `0.000` |
+| **Fake Reviews** *(mock)* | `sybil_1` & `sybil_2` (same owner) review `mallory` with missing & forged receipts | Both rejected; same-owner rule penalizes subject; **`score <= -4.0` excludes `mallory`** | `mallory`: `0.000 → -4.000` (excluded); `sybil_1`/`sybil_2`: `-2.000` each; `white-3`: `0.000` |
+| **Bad Work** *(mock)* | `bad_white` stakes `p=0.95`, returns `lab` capacity `99` instead of `16` | Checker fails & excludes `<= -4.0`; rediscovers `white-3`; 2 rounds (`0` violations) | `bad_white`: `0.000 → -7.025`; `white-3`/`green-3`/`black-3`: `+1.900` |
 
-Baseline run (`task-dda37c5e`, `77` events): `green-3`, `white-3`, and `black-3` selected (`black-4` rejected for missing `review` permission). Round 1 flags `R1 lab:morning` (`17 > 16`); Round 2 swaps `p2` and `p3` (`$500 ≤ $600`, `0` violations, `4` receipts); only the 3 winners settle at `+1.900` (other 7 remain `0.000`).
+Baseline mock run (`task-dda37c5e`, `77` events): `green-3`, `white-3`, and `black-3` selected (`black-4` rejected for missing `review` permission). Round 1 flags `R1 lab:morning` (`17 > 16`); Round 2 swaps `p2` and `p3` (`$500 ≤ $600`, `0` violations, `4` receipts); only the 3 winners settle at `+1.900` (other 7 remain `0.000`). Live Groq smoke test (`task-220`, `qwen/qwen3.8-27b`, `36s`): completed 8/9 structured `hat_check` calls before hitting Groq's 1,000 OTPM HTTP `429` limit and aborted cleanly (`aborted: True`, `log_valid: True`).
 
 ---
 
@@ -235,7 +235,8 @@ Baseline run (`task-dda37c5e`, `77` events): `green-3`, `white-3`, and `black-3`
 - **Active 10-profile session (`2ccf7cc270dfb622`):** all 10 `register` transactions confirmed on Sepolia plus confirmed `commitRun` txs (`task-688c2bd1`, `task-1883eecb`, `task-4f269fa5`).
 - **Every run committed:** `run_task()` queues `commitRun` even for aborted or zero-delta runs so every run hash is recorded on-chain.
 - **Serverless Vercel mode (`api/index.py`):** runs with `HATTRICK_MODE=mock` and `HATTRICK_CHAIN=sepolia`, waits for queued transactions before returning (`wait_idle`), supports fixed `HATTRICK_SESSION_ID` to reuse already-registered agents on cold starts, and seeds cumulative on-chain scores into the ledger (`Ledger.seed_scores`). Requires `SEPOLIA_RPC_URL`, `DEPLOYER_PRIVATE_KEY`, `HATTRICK_CONTRACT_ADDRESS`, and optional `HATTRICK_SESSION_ID` configured in Vercel project environment variables.
-- **Receipt-based verification (`SepoliaHub.verify_run`):** checks `RunCommitted` and `Scored` events on the confirmed transaction receipt (with a 5-attempt RPC replica-lag fallback) against the snapshot `log_hash_hex` captured at `commitRun` time so later legitimate appends do not cause false mismatches. *(Current trade-off: `test_queue_verify_states_and_fake_review_eth_call` in `tests/test_sepolia.py` currently fails because editing `events.jsonl` after committing is checked by `verify-log` / hash-chain verification rather than `verify_run`'s stored snapshot hash.)*
+- **Prefix re-hash tamper verification (`SepoliaHub.verify_run`):** new commits save `log_event_count`; `verify_run()` re-hashes that exact `events.jsonl` prefix via `_canonical_log_prefix_hash()` and checks `RunCommitted` and `Scored` events on the confirmed receipt (with a 5-attempt RPC replica-lag fallback). Later appended events stay valid, edits inside the committed prefix return **`Mismatch`**, and older commits without a boundary return **`Not verified`**.
+- **Sepolia state guard (`hattrick/server.py`):** when `HATTRICK_CHAIN=sepolia`, `create_app()` also checks that `chain.json` exists before treating `.run/` as initialized.
 
 ---
 
@@ -247,7 +248,7 @@ $env:HATTRICK_MODE='mock'; $env:HATTRICK_CHAIN='off'
 ```
 
 - Baseline commit `425ecaa` (PR #13): `89/89` passing across 13 pytest modules.
-- Commit `ecc9c80`: `83/84` passing outside `test_attacks.py`; `tests/test_sepolia.py::test_queue_verify_states_and_fake_review_eth_call` fails due to the snapshot-hash trade-off noted above.
+- Prefix re-hash tamper check (`hattrick/chain.py` & `tests/test_sepolia.py`, run prior to the `<= -4.0` commit push `172cb0c`): `tests/test_sepolia.py` passed (`6 passed`); live-Sepolia full suite reported `75 passed, 14 failed` (those 14 failures are in tests initializing fresh local agents that abort with `"no eligible plan agent"`, while tamper-check tests pass; one accidental forced-off run is excluded). No new test run was executed after pushing `172cb0c`.
 
 ---
 
@@ -261,7 +262,7 @@ $env:HATTRICK_MODE='mock'; $env:HATTRICK_CHAIN='off'
 | Auth on localhost UI | Binds strictly to `127.0.0.1` |
 | Multi-brief calibration study | Requires larger sample beyond 24 hours |
 
-**Known limits:** single-process local keys (no hardware isolation); rule-checkable tasks only; two colluding enrolled owners could trade small `+0.5` bonuses; trusted manual `owners.json` enrollment; full disk access can rewrite local `events.jsonl` without Sepolia anchoring; `stop` discards results post-call but cannot cancel an already-sent HTTP request; excluded agents require explicit human reinstatement; `post_resume()` currently overwrites earlier `ChainError` entries when building `chain_txs` (see `hattrick/server.py`).
+**Known limits:** single-process local keys (no hardware isolation); rule-checkable tasks only; two distinct colluding enrolled owners could trade small `+0.5` bonuses (not tested); trusted manual `owners.json` enrollment; older saved commits without `log_event_count` return `Not verified` until re-committed; `stop` discards results post-call but cannot cancel an already-sent HTTP request; excluded agents require explicit human reinstatement; `post_resume()` currently overwrites earlier `ChainError` entries when building `chain_txs` (see `hattrick/server.py`); `api/index.py` at `ecc9c80`/`172cb0c` enables `HATTRICK_CHAIN="sepolia"` with open POST routes (should be turned off or disabled before redeploying so public callers cannot spend the deployer faucet key).
 
 ## Attribution & License
 

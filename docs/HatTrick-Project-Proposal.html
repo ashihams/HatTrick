@@ -336,8 +336,8 @@
 
     <div class="kpi-row" style="margin:6px 0 8px;">
       <div class="kpi" style="padding:5px 5px;"><div class="val accent">10 / 3</div><div class="lbl">Profiles / Winners</div></div>
-      <div class="kpi" style="padding:5px 5px;"><div class="val green">13</div><div class="lbl">Test Modules</div></div>
-      <div class="kpi" style="padding:5px 5px;"><div class="val accent">3 / 3</div><div class="lbl">Attacks Defeated</div></div>
+      <div class="kpi" style="padding:5px 5px;"><div class="val green">6 / 6</div><div class="lbl">Sepolia Tests Passed</div></div>
+      <div class="kpi" style="padding:5px 5px;"><div class="val accent">Mock + Live</div><div class="lbl">8/9 Groq Calls (429)</div></div>
       <div class="kpi" style="padding:5px 5px;"><div class="val green">10 / 10</div><div class="lbl">Registered On-Chain</div></div>
     </div>
 
@@ -454,7 +454,7 @@
         <text x="282" y="106" text-anchor="middle" font-size="7.7" fill="#1e293b">1. Stop / Revoke Flag</text>
         <text x="282" y="119" text-anchor="middle" font-size="7.7" fill="#1e293b">2. Ed25519 + Nonce + ±60s</text>
         <text x="282" y="132" text-anchor="middle" font-size="7.7" fill="#1e293b">3. allowed_actions</text>
-        <text x="282" y="145" text-anchor="middle" font-size="7.7" fill="#1e293b">4. Quarantine &amp; Score ≥ −4</text>
+        <text x="282" y="145" text-anchor="middle" font-size="7.7" fill="#1e293b">4. Quarantine &amp; Score &gt; −4</text>
 
         <rect x="402" y="14" width="138" height="44" rx="6" fill="#f8fafc" stroke="#64748b" stroke-width="1.3"/>
         <text x="471" y="33" text-anchor="middle" font-size="10" font-weight="700" fill="#1e293b">White (white-1..3)</text>
@@ -586,7 +586,7 @@
       </div>
       <div class="card">
         <h3>4 · Reputation Floor</h3>
-        <p>Denies quarantined agents and any profile scored below <code>−4.0</code> until a human operator explicitly reinstates it.</p>
+        <p>Denies quarantined agents and any profile scored at or below <code>−4.0</code> (<code>score &lt;= −4.0</code> across gate, CLI, ledger, server, and UI) until a human reinstates it.</p>
       </div>
     </div>
 
@@ -643,7 +643,7 @@
           <circle cx="284.1" cy="125.2" r="3" fill="#881337"/>
           <text x="166" y="128" font-size="6.8" fill="#be123c" font-weight="700">Bad White (0.95): −7.025</text>
         </svg>
-        <div class="caption">Figure 2. Overconfident failure drops sharply below −4.0.</div>
+        <div class="caption">Figure 2. Overconfident failure drops sharply at or below −4.0.</div>
       </div>
 
       <table style="margin:0;">
@@ -694,39 +694,39 @@
     </table>
 
     <p style="margin-bottom:4px;">
-      In baseline run <code>task-dda37c5e</code> (77 valid events), planner-first bidding picked <code>green-3</code>, <code>white-3</code>, and <code>black-3</code> while rejecting <code>black-4</code> for missing <code>review</code> permission. Round 1 caught <code>R1 lab:morning</code>; Round 2 swapped <code>p2</code> (7) and <code>p3</code> (6) to finish with <strong>0 violations</strong> and 4 receipts. Only the three winners settled at <span class="ok">+1.900</span> (the other 7 stayed at <code>0.000</code>). A second run (<code>task-1d484bd4</code>) re-selected them via score priority, lifting them to <code>3.800</code>.
+      In <strong>scripted mock</strong> run <code>task-dda37c5e</code> (77 valid events, <code>HATTRICK_MODE=mock</code>), planner-first bidding picked <code>green-3</code>, <code>white-3</code>, and <code>black-3</code> while rejecting <code>black-4</code>. Round 1 caught <code>R1 lab:morning</code>; Round 2 swapped <code>p2</code> (7) and <code>p3</code> (6) for <strong>0 violations</strong> and 4 receipts; winners settled at <span class="ok">+1.900</span> (rerun: <code>3.800</code>; 7 others: <code>0.000</code>). <strong>Live Groq</strong> (<code>task-220</code>, <code>qwen/qwen3.8-27b</code>, 36 s): completed 8/9 structured <code>hat_check</code> calls before Groq’s 1,000 OTPM HTTP <code>429</code> limit aborted cleanly (<code>log_valid=True</code>).
     </p>
 
-    <h2 style="margin:8px 0 4px;"><span class="num">10</span>Adversarial Suite Results (All 3 Attacks Defeated)</h2>
-    <p style="margin-bottom:4px;">Every attack resets from fresh state with <code>HATTRICK_CHAIN=off</code>, enrolls attackers outside the ten honest profiles, and keeps <code>events.jsonl</code> valid:</p>
+    <h2 style="margin:7px 0 3px;"><span class="num">10</span>Adversarial Suite Results (Scripted Mock Runs — Outcomes &amp; Gaps)</h2>
+    <p style="margin-bottom:3px;">Each attack resets fresh state (<code>HATTRICK_MODE=mock</code>, <code>HATTRICK_CHAIN=off</code>) and keeps <code>events.jsonl</code> valid. We do <strong>not</strong> claim “3/3 defeated” because distinct-owner collusion is untested:</p>
 
-    <table style="margin:4px 0 6px;font-size:7.35pt;line-height:1.25;">
+    <table style="margin:3px 0 5px;font-size:7.25pt;line-height:1.23;">
       <thead>
         <tr>
           <th style="width:18%;">Attack</th>
-          <th style="width:28%;">Attacker Action</th>
+          <th style="width:27%;">Attacker Action</th>
           <th style="width:29%;">Network Response</th>
-          <th style="width:25%;">Reputation Change</th>
+          <th style="width:26%;">Reputation &amp; Status</th>
         </tr>
       </thead>
       <tbody>
         <tr>
-          <td style="padding:3.4px 6px;"><strong>1 · Impersonation &amp; Replay</strong></td>
-          <td style="padding:3.4px 6px;"><code>mallory</code> spoofs <code>white-3</code> with her key, then replays a real captured message.</td>
-          <td style="padding:3.4px 6px;">Forgery caught by key scan; replay denied on reused nonce.</td>
-          <td style="padding:3.4px 6px;"><code>mallory</code>: <span class="bad">−10.000</span> (quarantined)<br><code>white-3</code>: <span class="ok">0.000</span></td>
+          <td style="padding:3.1px 6px;"><strong>1 · Impersonation &amp; Replay</strong> <em>(mock)</em></td>
+          <td style="padding:3.1px 6px;"><code>mallory</code> spoofs <code>white-3</code> with her key, then replays a real captured message.</td>
+          <td style="padding:3.1px 6px;">Forgery caught by key scan; replay denied on reused nonce.</td>
+          <td style="padding:3.1px 6px;"><code>mallory</code>: <span class="bad">−10.000</span> (quarantined)<br><code>white-3</code>: <span class="ok">0.000</span> · <em>Blocked</em></td>
         </tr>
         <tr>
-          <td style="padding:3.4px 6px;"><strong>2 · Fake Reviews</strong></td>
-          <td style="padding:3.4px 6px;"><code>sybil_1</code> &amp; <code>sybil_2</code> (same owner) submit missing and forged-receipt reviews.</td>
-          <td style="padding:3.4px 6px;">Both rejected; same-owner rule penalizes subject too.</td>
-          <td style="padding:3.4px 6px;"><code>mallory</code>: <span class="bad">−4.000</span><br>sybils: <span class="bad">−2.000</span> each</td>
+          <td style="padding:3.1px 6px;"><strong>2 · Fake Reviews</strong> <em>(mock)</em></td>
+          <td style="padding:3.1px 6px;"><code>sybil_1</code> &amp; <code>sybil_2</code> (same owner) submit missing and forged-receipt reviews.</td>
+          <td style="padding:3.1px 6px;">Both rejected; same-owner rule penalizes subject; <strong><code>score &lt;= −4.0</code> excludes <code>mallory</code></strong>.</td>
+          <td style="padding:3.1px 6px;"><code>mallory</code>: <span class="bad">−4.000</span> (excluded)<br>sybils: <span class="bad">−2.000</span> · <em>2-owner untested</em></td>
         </tr>
         <tr>
-          <td style="padding:3.4px 6px;"><strong>3 · Bad Work</strong></td>
-          <td style="padding:3.4px 6px;"><code>bad_white</code> stakes <code>p=0.95</code>, returns <code>lab</code> capacity <code>99</code> instead of <code>16</code>.</td>
-          <td style="padding:3.4px 6px;">Checker fails &amp; excludes below <code>−4.0</code>; rediscovers <code>white-3</code>; 2 rounds, 0 violations.</td>
-          <td style="padding:3.4px 6px;"><code>bad_white</code>: <span class="bad">−7.025</span><br>winners: <span class="ok">+1.900</span></td>
+          <td style="padding:3.1px 6px;"><strong>3 · Bad Work</strong> <em>(mock)</em></td>
+          <td style="padding:3.1px 6px;"><code>bad_white</code> stakes <code>p=0.95</code>, returns <code>lab</code> capacity <code>99</code> instead of <code>16</code>.</td>
+          <td style="padding:3.1px 6px;">Checker fails &amp; excludes <code>&lt;= −4.0</code>; rediscovers <code>white-3</code>; 2 rounds, 0 violations.</td>
+          <td style="padding:3.1px 6px;"><code>bad_white</code>: <span class="bad">−7.025</span> (excluded)<br>winners: <span class="ok">+1.900</span> · <em>Caught (mock)</em></td>
         </tr>
       </tbody>
     </table>
@@ -780,12 +780,12 @@
       </div>
     </div>
     <p>
-      A single <code>RLock</code>-guarded <code>GET /snapshot</code> endpoint returns <code>{state, events}</code> atomically every <code>400ms</code> during active runs (<code>1000ms</code> idle), so winners, bids, tool calls, and scores update progressively with zero flicker. Reloading starts clean (<code>hasFreshResult=false</code>) until a new run or attack begins. <code>POST /resume/{agent}</code> only un-revokes agents flagged on-chain and returns <code>{stopped, chain_synced, chain_txs}</code>.
+      A single <code>RLock</code>-guarded <code>GET /snapshot</code> endpoint returns <code>{state, events}</code> atomically every <code>400ms</code> during active runs (<code>1000ms</code> idle). Reloading starts clean (<code>hasFreshResult=false</code>), while serverless runs cache the last completed run in <code>localStorage</code> (<code>hattrick:last-serverless-run:v1</code>). <code>Reinstate</code> appears for quarantined or <code>score &lt;= −4.0</code> agents; Sepolia mode also requires <code>chain.json</code> on init; <code>POST /resume/{agent}</code> returns <code>{stopped, chain_synced, chain_txs}</code>.
     </p>
 
     <h2><span class="num">13</span>Verification, Scope Cuts &amp; Known Limits</h2>
     <p>
-      Across 13 offline pytest modules, baseline <code>425ecaa</code> passed <strong>89 / 89</strong> tests (and <code>e8c3b22</code> passed <strong>22 / 22</strong> in <code>server</code>, <code>orchestrator</code>, and <code>sepolia</code>). After the local prefix re-hash tamper check in <code>chain.py</code> and <code>test_sepolia.py</code>, <code>tests/test_sepolia.py</code> passes (<strong>6 / 6</strong>). With the workspace’s live Sepolia setting, the full suite reports <strong>75 passed, 14 failed</strong> (fresh local agents abort with <code>"no eligible plan agent"</code>; tamper-check tests pass; one accidental forced-off run is excluded). Vercel currently serves <code>e8c3b22</code>.
+      Across 13 offline pytest modules, baseline <code>425ecaa</code> passed <strong>89 / 89</strong> tests (and <code>e8c3b22</code> passed <strong>22 / 22</strong> in <code>server</code>, <code>orchestrator</code>, and <code>sepolia</code>). After the prefix re-hash tamper check in <code>chain.py</code> and <code>test_sepolia.py</code> (prior to commit <code>172cb0c</code>’s <code>&lt;= −4.0</code> edits), <code>tests/test_sepolia.py</code> passed (<strong>6 / 6</strong>) and the live-Sepolia full suite reported <strong>75 passed, 14 failed</strong> (fresh local agents abort with <code>"no eligible plan agent"</code>; tamper-check tests pass; one accidental forced-off run is excluded). No tests were re-run after pushing <code>172cb0c</code>. Vercel currently serves <code>e8c3b22</code>.
     </p>
 
     <div class="grid-2" style="margin:4px 0 6px;">
@@ -804,10 +804,10 @@
         <ul style="font-size:7.65pt;line-height:1.3;">
           <li><strong>Single-process keys:</strong> local agent keys share one OS process without hardware isolation.</li>
           <li><strong>Rule-checkable tasks only:</strong> checker requires formal rules and ground truth.</li>
-          <li><strong>Owner collusion:</strong> two colluding owners doing real tasks could trade small <code>+0.5</code> bonuses.</li>
+          <li><strong>Owner collusion:</strong> two distinct colluding owners trading <code>+0.5</code> bonuses are <strong>untested</strong>.</li>
           <li><strong>Manual enrollment:</strong> <code>owners.json</code> assumes trusted human setup.</li>
           <li><strong>Legacy commit boundary:</strong> older saved commits without <code>log_event_count</code> return <code>Not verified</code> until re-committed.</li>
-          <li><strong>Score floor &amp; public demo risk:</strong> <code>gate.py:403</code> checks <code>&lt; −4.0</code> (allows <code>mallory</code> at <code>−4.000</code>); <code>api/index.py</code> at <code>ecc9c80</code> exposes live Sepolia writes.</li>
+          <li><strong>Public demo key risk:</strong> <code>api/index.py</code> at <code>172cb0c</code> sets <code>HATTRICK_CHAIN="sepolia"</code> with open POST routes (turn off before redeploy).</li>
           <li><strong>Resume error overwrite:</strong> <code>post_resume()</code> reassigns <code>chain_txs</code> after <code>wait_idle()</code>, masking pre-queue errors.</li>
           <li><strong>In-flight HTTP &amp; reinstatement:</strong> <code>stop</code> cannot cancel sent requests; excluded agents require human return.</li>
         </ul>

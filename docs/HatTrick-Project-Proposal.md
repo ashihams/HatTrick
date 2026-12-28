@@ -6,7 +6,7 @@
 - **Control Dashboard:** https://hattrick-zeta.vercel.app/dashboard
 - **Repository:** https://github.com/ashihams/HatTrick
 - **Sepolia Contract (`HatTrickHub`, Chain ID `11155111`):** [`0x24d9F9895fcC17494ea5C98364dda6D819f04397`](https://sepolia.etherscan.io/address/0x24d9F9895fcC17494ea5C98364dda6D819f04397)
-- **Status:** Active 10-profile Sepolia session (`2ccf7cc270dfb622`) confirmed · Prefix re-hash tamper check implemented (`tests/test_sepolia.py`: `6/6`) · Live-Sepolia suite: `75 passed, 14 failed` (see Section 6)
+- **Status:** Commit `172cb0c` · Active 10-profile Sepolia session (`2ccf7cc270dfb622`) · Prefix re-hash tamper check & `score <= -4.0` exclusion implemented · See Section 5 & Section 6 for mock/live context, test status, and open risks
 
 ---
 
@@ -86,7 +86,7 @@ Every profile starts at score `0.000`. No per-agent subclass is created. Attack 
 ### Planner-First Contract Net Selection
 
 1. The task declares `("plan", "extract_facts", "review")`—an LLM never chooses partners.
-2. The gate filters out agents lacking permission (`black-4`), stopped/revoked, quarantined, scored below `-4.0`, or already failed in this run.
+2. The gate filters out agents lacking permission (`black-4`), stopped/revoked, quarantined, scored at or below `-4.0` (`score <= -4.0`), or already failed in this run.
 3. The network picks the planner first, which sends signed `task_offer` envelopes for facts and review.
 4. Eligible candidates return a signed bid `(decision, p, reason)` from **one short prompt**, ranked by `(-score, -p, completed_tasks, -registered_at)`.
 5. Only the **three winners** run the full 3-prompt hat check; its `p` is the stake. Failing agents settle immediately and are replaced (max **2 replacements per capability**). Every candidate is logged with its score, `p`, and pick/reject reason.
@@ -102,7 +102,7 @@ Every action is verified **before** calling the model and **after** it returns:
 1. **Stop / Revoke:** Denies if local `control.json` or Sepolia `is_revoked()` blocks the agent. Resuming one agent while global `"all"` stop is active expands the stop list via `ControlStore.resume(target, agent_ids=...)` so only the requested agent resumes.
 2. **Identity & Replay:** Verifies Ed25519 signature over canonical sorted JSON, `±60s` timestamp window, and single-use nonce. Failed signatures trigger a key scan to penalize the impersonating culprit (`-10.0`, quarantined) while sparing the claimed sender.
 3. **Permissions:** Checks owner-signed `allowed_actions`.
-4. **Reputation Floor:** Denies quarantined agents or `score < -4.0`.
+4. **Reputation Floor:** Denies quarantined agents or `score <= -4.0` (`gate.py:234,403`, enforced consistently in `cli.py`, `ledger.py`, `server.py`, and the dashboard `Reinstate` button).
 
 Any missing file, corrupt state, audit-log failure, or chain error fails closed to `deny`.
 
@@ -131,21 +131,24 @@ Overclaiming confidence gains little upside (`+1.900 → +1.999`) while risking 
 
 ## 5. Results & Sepolia On-Chain Proof
 
-### Benchmark Task (`R1–R5`)
+### Benchmark Task (`R1–R5`, Scripted Mock Baseline) & Live Groq Result
 
 Schedule 8 projects (`p1–p8`, 4 needing power) across 3 rooms (`gym` cap 20 / no power / `$100`; `lab` cap 16 / power / `$180`; `library` cap 12 / power / `$120`) and 2 slots (`morning`, `afternoon`), within a `$600` budget and max `2` projects per room-slot.
 
-- **Round 1 (`task-dda37c5e`):** `lab:morning` hits `17 > 16` (`R1` violation); `black-3` matches the checker exactly.
-- **Round 2:** Swaps `p2` (7) and `p3` (6) → `lab:morning = 16`, `library:morning = 12`, total fees `$500 ≤ $600`, **`0` violations**, `4` signed receipts.
+- **Scripted Mock Round 1 (`task-dda37c5e`, `HATTRICK_MODE=mock`):** `lab:morning` hits `17 > 16` (`R1` violation); `black-3` matches the checker exactly.
+- **Scripted Mock Round 2:** Swaps `p2` (7) and `p3` (6) → `lab:morning = 16`, `library:morning = 12`, total fees `$500 ≤ $600`, **`0` violations**, `4` signed receipts.
 - **Scores:** `white-3`, `green-3`, `black-3` earn **`+1.900`** (7 unselected profiles stay `0.000`; `black-4` rejected for missing `review` permission). A second run (`task-1d484bd4`) re-selects the winners via score priority (`3.800`).
+- **Live Groq Result (`task-220`, `qwen/qwen3.8-27b`, 36 s):** Completed **8 of 9** structured `hat_check` calls (`white_hat → black_hat → blue_hat` on White and Green, plus 2/3 on Black) before Groq's free-tier **1,000 OTPM** limit returned HTTP `429` on Black's `blue_hat`, aborting cleanly (`aborted: True`, `log_valid: True`). A full live end-to-end task run did not complete under free-tier caps (`llama-3.3-70b-versatile` unavailable; `openai/gpt-oss-120b` hit 10 RPM).
 
-### Adversarial Suite Results (`3/3` Defeated)
+### Adversarial Suite Results (Scripted Mock Runs — Outcomes & Gaps)
+
+All headline attack numbers come from deterministic mock fixtures (`HATTRICK_MODE=mock`, `HATTRICK_CHAIN=off`). We do **not** claim `"3/3 defeated"` because collusion between two distinct owners remains untested.
 
 | Attack | What the Attacker Tried | Network Response | Reputation Before → After |
 |---|---|---|---|
-| **Impersonation & Replay** | `mallory` spoofs `white-3` with her key, then replays a real `white-3` message | Forgery caught by key scan; replay blocked on reused nonce | `mallory`: `0.000 → -10.000` (quarantined); `white-3`: `0.000` |
-| **Fake Reviews** | `sybil_1` & `sybil_2` (same owner) review `mallory` with missing & forged receipts | Both rejected; same-owner rule penalizes subject too | `mallory`: `0.000 → -4.000`; sybils: `-2.000` each |
-| **Bad Work** | `bad_white` stakes `p=0.95`, returns `lab` capacity `99` instead of `16` | Checker fails & excludes below `-4.0`; rediscovers `white-3`; finishes in 2 rounds | `bad_white`: `0.000 → -7.025`; winners: `+1.900` |
+| **Impersonation & Replay** *(mock)* | `mallory` spoofs `white-3` with her key, then replays a real `white-3` message | Forgery caught by key scan; replay blocked on reused nonce | `mallory`: `0.000 → -10.000` (quarantined); `white-3`: `0.000` |
+| **Fake Reviews** *(mock)* | `sybil_1` & `sybil_2` (same owner) review `mallory` with missing & forged receipts | Both rejected; same-owner rule penalizes subject too; **`score <= -4.0` excludes `mallory`** | `mallory`: `0.000 → -4.000` (excluded); sybils: `-2.000` each *(distinct-owner collusion untested)* |
+| **Bad Work** *(mock)* | `bad_white` stakes `p=0.95`, returns `lab` capacity `99` instead of `16` | Checker fails & excludes `<= -4.0`; rediscovers `white-3`; finishes in 2 rounds (`task-edf01350`) | `bad_white`: `0.000 → -7.025` (excluded); winners: `+1.900` |
 
 ### Sepolia `HatTrickHub` Verification (`11155111`)
 
@@ -162,14 +165,14 @@ With `HATTRICK_CHAIN=sepolia` (default `off` locally), only hashes, thousandths 
 
 ## 6. Human Control, Scope, Limitations & Roadmap
 
-- **Split Synapse Web UI:** Plain HTML/CSS/JS with `Cache-Control: no-store` and strictly `textContent`-only DOM rendering (no `innerHTML`). `GET /` serves the landing page; `GET /dashboard` displays 10 profile cards with `SELECTED` highlights, failure chips, live bid ranking, attack buttons, `events.jsonl` stream, and Sepolia links. Reloading starts with a clean view (`hasFreshResult=false`), hiding stale winners and bids until a new run or attack starts.
-- **Atomic Streaming & Resume Feedback:** `GET /snapshot` returns `{state, events}` under one `RLock`, polled every `400ms` during active runs (`1000ms` idle) for flicker-free progressive updates. `POST /resume/{agent}` only queues `setRevoked(aid, false)` when `is_revoked(aid)` is true and returns `{stopped, chain_synced, chain_txs}`.
-- **Verification:** Baseline **`425ecaa`** passed **`89/89`** offline tests across 13 pytest modules (and `e8c3b22` passed `22/22` in `test_server.py`, `test_orchestrator.py`, and `test_sepolia.py`). After implementing prefix re-hash tamper checking in local `hattrick/chain.py` and `tests/test_sepolia.py`, **`tests/test_sepolia.py` passes (`6 passed`)**. With the workspace's live Sepolia setting enabled, the full suite reports **`75 passed, 14 failed`** — those 14 failures occur in tests that initialize fresh local agents and abort with `"no eligible plan agent"`, while the tamper-check tests pass. (An earlier accidental run with chain mode forced off is not counted as the live-chain result.) Live Vercel currently serves `e8c3b22`, not `ecc9c80` or these uncommitted edits.
+- **Split Synapse Web UI:** Plain HTML/CSS/JS with `Cache-Control: no-store` and strictly `textContent`-only DOM rendering (no `innerHTML`). `GET /` serves the landing page; `GET /dashboard` displays 10 profile cards with `SELECTED` highlights, failure chips, `Reinstate` button for quarantined or `score <= -4.0` agents, live bid ranking, attack buttons, `events.jsonl` stream, and Sepolia links. Reloading starts with a clean view (`hasFreshResult=false`), while serverless runs persist the last completed run in browser `localStorage` (`hattrick:last-serverless-run:v1`) across cold starts.
+- **Atomic Streaming, Init & Resume Feedback:** `GET /snapshot` returns `{state, events}` under one `RLock`, polled every `400ms` during active runs (`1000ms` idle) for flicker-free progressive updates. When `HATTRICK_CHAIN=sepolia`, `server.py` also requires `chain.json` before treating `.run/` as initialized. `POST /resume/{agent}` only queues `setRevoked(aid, false)` when `is_revoked(aid)` is true and returns `{stopped, chain_synced, chain_txs}`.
+- **Verification:** Baseline **`425ecaa`** passed **`89/89`** offline tests across 13 pytest modules (and `e8c3b22` passed `22/22` in `test_server.py`, `test_orchestrator.py`, and `test_sepolia.py`). After the prefix re-hash tamper check in `hattrick/chain.py` and `tests/test_sepolia.py` (prior to the `<= -4.0` commit push), **`tests/test_sepolia.py` passed (`6 passed`)**, and the live-Sepolia full suite reported **`75 passed, 14 failed`** — those 14 failures occur in tests that initialize fresh local agents and abort with `"no eligible plan agent"`, while the tamper-check tests pass. (An accidental run with chain mode forced off is excluded from the live-chain result; no new test run was executed after pushing `172cb0c`.) Live Vercel currently serves `e8c3b22`.
 
 ### Scope Cuts & Known Limits
 
 - **Cut:** Red/Yellow/Facilitator runtime roles, React build tooling, ZK/ENS/P2P, localhost auth, and multi-brief calibration study—keeping the prototype minimal, fast, and inspectable.
-- **Limits:** Single-process local keys; formal rule-checkable tasks only; two colluding owners could trade small `+0.5` bonuses (not tested); `gate.py:403` checks `score < -4.0` so `mallory` at exactly `-4.000` is still allowed; manual `owners.json` enrollment; older saved commits without `log_event_count` return `Not verified` until re-committed; `stop` cannot cancel an already-sent HTTP request; excluded agents require human reinstatement; in `post_resume()`, reassigning `chain_txs` after `wait_idle()` can overwrite an earlier pre-queue `ChainError` so `chain_synced` may falsely report `true`; `api/index.py` at `ecc9c80` sets `HATTRICK_CHAIN="sepolia"` with open POST routes (should be turned off before redeploy).
+- **Limits:** Single-process local keys; formal rule-checkable tasks only; two distinct colluding owners could trade small `+0.5` bonuses (not tested); manual `owners.json` enrollment; older saved commits without `log_event_count` return `Not verified` until re-committed; `stop` cannot cancel an already-sent HTTP request; excluded agents require human reinstatement; in `post_resume()`, reassigning `chain_txs` after `wait_idle()` can overwrite an earlier pre-queue `ChainError` so `chain_synced` may falsely report `true`; `api/index.py` at `ecc9c80`/`172cb0c` sets `HATTRICK_CHAIN="sepolia"` with open POST routes (should set chain to `off` or disable POST routes before redeploying so public callers cannot spend the deployer faucet key).
 
 ### Roadmap
 
