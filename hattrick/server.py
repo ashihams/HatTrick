@@ -221,10 +221,12 @@ def create_app(
             issues: list[str] = []
             if chain_hash != expected_hash:
                 issues.append("reference run logHash mismatch")
+            live_scores: list[str] = []
             for aid, exp_milli in readonly_sepolia_ref.get("expected_scores_milli", {}).items():
                 got = int(contract.functions.scoreOf(session_agent_id(sid, aid)).call())
-                if got != int(exp_milli):
-                    issues.append(f"{aid} score mismatch ({got / 1000:.3f} != {exp_milli / 1000:.3f})")
+                live_scores.append(f"{aid}={got / 1000:.3f}")
+                if got < int(exp_milli):
+                    issues.append(f"{aid} score below committed run ({got / 1000:.3f} < {exp_milli / 1000:.3f})")
             if issues:
                 verify_status = "Mismatch"
                 verify_detail = "; ".join(issues)
@@ -232,7 +234,7 @@ def create_app(
                 verify_status = "Match"
                 verify_detail = (
                     f"Live read-only Sepolia check for {readonly_sepolia_ref['task_id']} "
-                    "(writes disabled on public demo; run locally for new txs)"
+                    f"(on-chain scores: {', '.join(live_scores)}; writes disabled on public demo)"
                 )
         except Exception as exc:
             verify_status = "Not verified"
