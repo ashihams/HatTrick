@@ -1,10 +1,11 @@
-"""Typer CLI for HatTrick setup, task runs, event log inspection, and verification."""
+"""Typer CLI for HatTrick setup, task runs, attacks, Sepolia hub, and verification."""
 
 from __future__ import annotations
 
 import typer
 
 from hattrick.attacks import run_attack
+from hattrick.chain import ChainError, SepoliaHub
 from hattrick.orchestrator import init_network, load_network, run_task
 
 app = typer.Typer(help="HatTrick: verifiable social network for AI agents.")
@@ -22,11 +23,29 @@ def serve(
     uvicorn.run(create_app(), host="127.0.0.1", port=port)
 
 
+@app.command("chain-deploy")
+def chain_deploy() -> None:
+    """Deploy HatTrickHub once to Sepolia (chain id 11155111 only)."""
+    hub = SepoliaHub()
+    try:
+        deployed = hub.deploy_contract()
+    except ChainError as exc:
+        typer.echo(f"Deploy failed: {exc}")
+        raise typer.Exit(code=1) from exc
+    typer.echo(f"Deployed HatTrickHub: {deployed['contract_address']}")
+    typer.echo(f"Contract Etherscan:  {deployed['etherscan_address']}")
+    typer.echo(f"Deploy tx Etherscan: {deployed['etherscan_tx']}")
+    typer.echo("Save HATTRICK_CONTRACT_ADDRESS in .env, .env.example, and README.md.")
+
+
 @app.command()
 def init() -> None:
     """Create fresh state in .run/ and data/owners.json with White, Green, and Black."""
     runtime = init_network()
     typer.echo(f"Initialized HatTrick network in {runtime.run_dir}")
+    if runtime.chain is not None:
+        sid = runtime.chain.load_state()["session_id"]
+        typer.echo(f"  chain=sepolia session_id={sid} (registrations queued)")
     for entry in runtime.registry.list_entries():
         p = entry.profile
         typer.echo(
@@ -67,6 +86,8 @@ def run(
     result = run_task(runtime, delay=delay)
     if result.get("aborted"):
         typer.echo(f"Task aborted: {result.get('abort_reason')}")
+        if runtime.chain is not None:
+            typer.echo("Queued commitRun for aborted run on Sepolia.")
         raise typer.Exit(code=1)
 
     summary = result.get("summary", {})
@@ -80,6 +101,8 @@ def run(
             f"  - {agent_id}: outcome={info['outcome']} p={info['p']} "
             f"delta={info['delta']:+.3f} score={info['score']:.3f}"
         )
+    if runtime.chain is not None:
+        typer.echo("Queued commitRun on Sepolia.")
 
 
 @app.command()
@@ -95,19 +118,46 @@ def log() -> None:
 
 @app.command("verify-log")
 def verify_log_cmd() -> None:
-    """Verify the SHA-256 hash chain in events.jsonl."""
+    """Verify local events.jsonl hash chain (and compare against Sepolia if enabled)."""
     runtime = load_network()
     res = runtime.event_log.verify()
-    if res.valid:
-        typer.echo(f"Log OK ({res.count} event(s) verified).")
-        return
-    typer.echo(f"Log INVALID at seq {res.failed_seq}: {res.error}")
-    raise typer.Exit(code=1)
+    if not res.valid:
+        typer.echo(f"Log INVALID at seq {res.failed_seq}: {res.error}")
+        raise typer.Exit(code=1)
+    typer.echo(f"Log OK ({res.count} event(s) verified).")
+
+    if runtime.chain is not None:
+        scores = runtime.ledger.local_scores()
+        for entry in runtime.registry.list_entries():
+            scores.setdefault(entry.profile.id, 0.0)
+        verify = runtime.chain.verify_run(
+            events_path=runtime.event_log.path,
+            local_scores=scores,
+        )
+        typer.echo(f"Sepolia Verify: {verify['status']} ({verify['detail']})")
+        if verify["status"] == "Mismatch":
+            raise typer.Exit(code=1)
+
+
+@app.command("fake-review-sim")
+def fake_review_sim(
+    task_id: str = typer.Argument(..., help="Task id to simulate review against."),
+    reviewer: str = typer.Argument(..., help="Reviewer local agent id."),
+    subject: str = typer.Argument(..., help="Subject local agent id."),
+) -> None:
+    """Simulate a fake review via eth_call (no gas) and print the revert reason."""
+    runtime = load_network()
+    if runtime.chain is None:
+        typer.echo("HATTRICK_CHAIN must be 'sepolia' to run fake-review-sim.")
+        raise typer.Exit(code=1)
+    res = runtime.chain.simulate_fake_review(task_id, reviewer, subject)
+    status = "REVERTED" if res["reverted"] else "SUCCEEDED"
+    typer.echo(f"eth_call review({reviewer} -> {subject}): {status} | {res['reason']}")
 
 
 @app.command()
 def stop(target: str = typer.Argument(..., help="Agent id or 'all'.")) -> None:
-    """Set the stop flag for an agent or all agents."""
+    """Set local stop flag first, then queue setRevoked(true) on Sepolia if enabled."""
     runtime = load_network()
     runtime.control.stop(target)
     runtime.event_log.append(
@@ -116,12 +166,23 @@ def stop(target: str = typer.Argument(..., help="Agent id or 'all'.")) -> None:
         decision="info",
         reason=f"human stopped {target}",
     )
+    if runtime.chain is not None:
+        targets = (
+            [e.profile.id for e in runtime.registry.list_entries()]
+            if target == "all"
+            else [target]
+        )
+        for aid in targets:
+            try:
+                runtime.chain.set_revoked(aid, True)
+            except ChainError as exc:
+                typer.echo(f"Warning: failed to queue setRevoked({aid}, true): {exc}")
     typer.echo(f"Stopped: {target}")
 
 
 @app.command()
 def resume(target: str = typer.Argument(..., help="Agent id or 'all'.")) -> None:
-    """Clear the stop flag for an agent or all agents."""
+    """Clear local stop flag, then queue setRevoked(false) on Sepolia if enabled."""
     runtime = load_network()
     runtime.control.resume(target)
     runtime.event_log.append(
@@ -130,6 +191,17 @@ def resume(target: str = typer.Argument(..., help="Agent id or 'all'.")) -> None
         decision="info",
         reason=f"human resumed {target}",
     )
+    if runtime.chain is not None:
+        targets = (
+            [e.profile.id for e in runtime.registry.list_entries()]
+            if target == "all"
+            else [target]
+        )
+        for aid in targets:
+            try:
+                runtime.chain.set_revoked(aid, False)
+            except ChainError as exc:
+                typer.echo(f"Warning: failed to queue setRevoked({aid}, false): {exc}")
     typer.echo(f"Resumed: {target}")
 
 
@@ -154,7 +226,7 @@ def reinstate(agent: str = typer.Argument(..., help="Agent id to reinstate.")) -
 def attack(
     name: str = typer.Argument(..., help="impersonation, fake-reviews, or bad-work."),
 ) -> None:
-    """Run one of the three reproducible attacks from fresh state."""
+    """Run one of the three reproducible attacks (always with HATTRICK_CHAIN=off)."""
     try:
         report = run_attack(name)
     except ValueError as exc:
@@ -176,4 +248,3 @@ def attack(
 
 if __name__ == "__main__":
     app()
-

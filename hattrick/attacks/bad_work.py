@@ -23,9 +23,15 @@ def run_bad_work_attack(
     run_dir: Path = DEFAULT_RUN_DIR,
     data_dir: Path = DEFAULT_DATA_DIR,
     fixtures_dir: Path = DEFAULT_FIXTURES_DIR,
+    owners_path: Path | None = None,
 ) -> dict[str, Any]:
     """Register Bad White newest so discovery picks it first, watch it fail and get replaced."""
-    runtime = init_network(run_dir=run_dir, data_dir=data_dir)
+    runtime = init_network(
+        run_dir=run_dir,
+        data_dir=data_dir,
+        owners_path=owners_path,
+        chain_enabled=False,
+    )
     bad_owner_priv = runtime.enroll_owner("owner-bad")
     runtime.register_agent(
         agent_id="bad_white",

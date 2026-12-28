@@ -1126,9 +1126,28 @@
             <span class="ide-dot dot-g"></span>
           </div>
           <span class="ide-file" id="logMeta">events.jsonl · verifying...</span>
+          <span class="ide-file" id="chainMeta">chain: off · Not verified</span>
           <button class="mini-btn" id="copyLogBtn" type="button">Copy Log</button>
         </div>
         <div class="ide-body" id="eventsBody"></div>
+      </div>
+    </section>
+
+    <section class="section" id="sepolia">
+      <div class="section-head">
+        <div>
+          <div class="section-kicker">Sepolia Testnet · Chain ID 11155111</div>
+          <h2 class="section-title">On-chain verification</h2>
+        </div>
+        <span class="status-pill" id="verifyPill">Not verified</span>
+      </div>
+
+      <div class="glass-panel">
+        <div class="panel-bar">
+          <span class="ide-file" id="verifyDetail">Sepolia chain is off.</span>
+          <span class="ide-file" id="contractLinkWrap"></span>
+        </div>
+        <div class="ide-body" id="chainTxsBody"></div>
       </div>
     </section>
   </main>
@@ -1197,6 +1216,11 @@
       const runBadge = document.getElementById("runBadge");
       const stoppedBanner = document.getElementById("stoppedBanner");
       const logMeta = document.getElementById("logMeta");
+      const chainMeta = document.getElementById("chainMeta");
+      const verifyPill = document.getElementById("verifyPill");
+      const verifyDetail = document.getElementById("verifyDetail");
+      const contractLinkWrap = document.getElementById("contractLinkWrap");
+      const chainTxsBody = document.getElementById("chainTxsBody");
       const opStatus = document.getElementById("opStatus");
       const opStatusText = document.getElementById("opStatusText");
       const reportPanel = document.getElementById("reportPanel");
@@ -1236,13 +1260,94 @@
         return payload;
       }
 
+      function makeLink(url, label, className) {
+        if (!url || !String(url).startsWith("https://sepolia.etherscan.io/")) {
+          return makeEl("span", className || "", label);
+        }
+        const a = document.createElement("a");
+        a.href = url;
+        a.target = "_blank";
+        a.rel = "noopener noreferrer";
+        a.textContent = label;
+        if (className) a.className = className;
+        a.style.color = "#22d3ee";
+        a.style.textDecoration = "underline";
+        return a;
+      }
+
+      function renderChainPanel(state) {
+        const vstatus = String(state.verify_status || "Not verified");
+        verifyPill.textContent = vstatus;
+        verifyPill.className =
+          "status-pill " +
+          (vstatus === "Match"
+            ? "status-active"
+            : vstatus === "Mismatch"
+            ? "status-excluded"
+            : vstatus === "Pending"
+            ? "status-stopped"
+            : "");
+        verifyDetail.textContent = state.verify_detail || "Sepolia chain is off.";
+
+        clearNode(contractLinkWrap);
+        if (state.contract_url && state.contract_address) {
+          contractLinkWrap.appendChild(
+            makeLink(state.contract_url, "Contract " + state.contract_address.slice(0, 10) + "...", "ide-file")
+          );
+        } else {
+          contractLinkWrap.textContent = state.chain_mode === "sepolia" ? "contract: not deployed" : "chain: off";
+        }
+
+        clearNode(chainTxsBody);
+        const ownerEntries = Object.entries(state.owners_etherscan || {});
+        if (ownerEntries.length > 0) {
+          const ownerRow = makeEl("div", "ev-row");
+          ownerRow.appendChild(makeEl("span", "ev-seq", "OWN"));
+          ownerRow.appendChild(makeEl("span", "ev-info", "SEPOLIA"));
+          ownerRow.appendChild(makeEl("span", "ev-actor", "owners"));
+          const linksSpan = makeEl("span", "ev-reason");
+          linksSpan.style.gridColumn = "span 2";
+          ownerEntries.forEach(([oid, url], idx) => {
+            if (idx > 0) linksSpan.appendChild(document.createTextNode(" · "));
+            linksSpan.appendChild(makeLink(url, oid));
+          });
+          ownerRow.appendChild(linksSpan);
+          chainTxsBody.appendChild(ownerRow);
+        }
+
+        const txs = state.txs || [];
+        if (txs.length === 0) {
+          chainTxsBody.appendChild(
+            makeEl("div", "ev-reason", state.chain_mode === "sepolia" ? "No Sepolia transactions queued yet." : "Set HATTRICK_CHAIN=sepolia to commit run hashes and scores to Etherscan.")
+          );
+          return;
+        }
+        for (const tx of txs) {
+          const row = makeEl("div", "ev-row");
+          row.appendChild(makeEl("span", "ev-seq", tx.kind || "tx"));
+          const cls = tx.status === "confirmed" ? "ev-allow" : tx.status === "failed" ? "ev-deny" : "ev-info";
+          row.appendChild(makeEl("span", cls, String(tx.status || "pending").toUpperCase()));
+          row.appendChild(makeEl("span", "ev-actor", tx.label || ""));
+          if (tx.url && tx.tx_hash) {
+            row.appendChild(makeLink(tx.url, tx.tx_hash.slice(0, 14) + "...", "ev-action"));
+          } else {
+            row.appendChild(makeEl("span", "ev-action", "awaiting hash"));
+          }
+          row.appendChild(makeEl("span", "ev-reason", tx.error || (tx.status === "confirmed" ? "confirmed on Sepolia" : "queued")));
+          chainTxsBody.appendChild(row);
+        }
+      }
+
       function renderTicker(state) {
         const activeCount = state.agents.filter((a) => a.status === "active").length;
+        const vstatus = String(state.verify_status || "Not verified");
         const pairs = [
           ["Agents", String(state.agents.length), ""],
           ["Active", String(activeCount), "accent-emerald"],
           ["Events Verified", String(state.log_count), "accent-cyan"],
           ["Hash Chain", state.log_valid ? "VALID" : "INVALID", state.log_valid ? "accent-emerald" : "accent-rose"],
+          ["Chain Mode", String(state.chain_mode || "off").toUpperCase(), state.chain_mode === "sepolia" ? "accent-violet" : ""],
+          ["Sepolia Verify", vstatus.toUpperCase(), vstatus === "Match" ? "accent-emerald" : vstatus === "Mismatch" ? "accent-rose" : vstatus === "Pending" ? "accent-cyan" : ""],
           ["Run Status", state.running ? String(state.run_kind || "running").toUpperCase() : "IDLE", state.running ? "accent-violet" : ""],
           ["Min Score Floor", String(state.min_score), "accent-violet"],
         ];
@@ -1452,9 +1557,13 @@
             setNotice("Last run error: " + state.last_error, true);
           }
 
-          opStatus.classList.toggle("invalid", !state.log_valid);
+          const vstatus = String(state.verify_status || "Not verified");
+          opStatus.classList.toggle("invalid", !state.log_valid || vstatus === "Mismatch");
+          chainMeta.textContent = "chain: " + String(state.chain_mode || "off") + " · " + vstatus;
           opStatusText.textContent = !state.log_valid
             ? "Event Chain Compromised"
+            : vstatus === "Mismatch"
+            ? "Sepolia Verification Mismatch"
             : state.running
             ? "Run In Progress"
             : "All Systems Operational";
@@ -1464,6 +1573,9 @@
             run_kind: state.run_kind,
             count: events.count,
             valid: events.valid,
+            chain_mode: state.chain_mode,
+            verify_status: state.verify_status,
+            tx_sig: (state.txs || []).map((t) => [t.label, t.status, t.tx_hash]),
             stopped: state.stopped,
             scores: state.agents.map((a) => [a.id, a.score, a.status]),
             last: state.finished_at,
@@ -1473,6 +1585,7 @@
             renderTicker(state);
             renderAgents(state);
             renderEvents(events);
+            renderChainPanel(state);
             renderReport(state);
           }
         } catch (err) {

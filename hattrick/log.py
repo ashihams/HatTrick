@@ -1,17 +1,16 @@
-"""Append-only SHA-256 hash-chained event log (events.jsonl)."""
+"""Append-only SHA-256 hash-chained event log (events.jsonl) with cross-process file lock."""
 
 from __future__ import annotations
 
 import hashlib
 import json
-import os
 import threading
 import time
-from collections.abc import Iterator, Mapping
-from contextlib import contextmanager
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Any, Literal
 
+from filelock import FileLock
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from hattrick.identity import canonical_json
@@ -118,11 +117,15 @@ def verify_log(path: Path) -> LogVerificationResult:
 
 
 class EventLog:
-    """Thread-safe writer and reader for a hash-chained events.jsonl file."""
+    """Thread- and process-safe writer/reader for a hash-chained events.jsonl file."""
 
     def __init__(self, path: Path) -> None:
         self.path = path
         self._lock = threading.Lock()
+
+    def _file_lock(self, timeout_s: float = 10.0) -> FileLock:
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        return FileLock(str(self.path.with_name(f".{self.path.name}.lock")), timeout=timeout_s)
 
     def _tail_state(self) -> tuple[int, str]:
         if not self.path.exists():
@@ -140,25 +143,6 @@ class EventLog:
             raise ValueError(f"Cannot append: corrupted hash at seq {last_event.seq}")
         return last_event.seq, last_event.hash
 
-    @contextmanager
-    def _file_lock(self, timeout_s: float = 5.0) -> Iterator[None]:
-        self.path.parent.mkdir(parents=True, exist_ok=True)
-        lock_path = self.path.with_name(f".{self.path.name}.lock")
-        deadline = time.monotonic() + timeout_s
-        fd: int | None = None
-        while fd is None:
-            try:
-                fd = os.open(str(lock_path), os.O_CREAT | os.O_EXCL | os.O_RDWR)
-            except FileExistsError:
-                if time.monotonic() >= deadline:
-                    raise TimeoutError(f"Timed out waiting for event log lock: {lock_path}")
-                time.sleep(0.01)
-        try:
-            yield
-        finally:
-            os.close(fd)
-            lock_path.unlink(missing_ok=True)
-
     def append(
         self,
         actor: str,
@@ -169,7 +153,7 @@ class EventLog:
         *,
         ts: float | None = None,
     ) -> Event:
-        """Append a signed-chain event to events.jsonl and return it."""
+        """Append a hash-chained event to events.jsonl and return it."""
         with self._lock, self._file_lock():
             last_seq, prev_hash = self._tail_state()
             payload: dict[str, Any] = {
@@ -201,4 +185,3 @@ class EventLog:
     def verify(self) -> LogVerificationResult:
         """Verify integrity of this log file."""
         return verify_log(self.path)
-

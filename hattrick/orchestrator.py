@@ -16,6 +16,7 @@ from pydantic import ValidationError
 from hattrick.agents.black import BlackAgent
 from hattrick.agents.green import GreenAgent
 from hattrick.agents.white import WhiteAgent
+from hattrick.chain import SepoliaHub, is_chain_enabled
 from hattrick.checker import Facts, Plan, Violation, check_facts, check_plan, check_review, load_truth
 from hattrick.gate import ControlStore, Gate, NonceStore
 from hattrick.identity import (
@@ -111,6 +112,7 @@ class NetworkRuntime:
     gate: Gate
     network_private_key: str
     network_public_key: str
+    chain: SepoliaHub | None = None
 
     @property
     def keys_dir(self) -> Path:
@@ -168,24 +170,31 @@ def _build_runtime(
     owners: Mapping[str, str],
     network_priv: str,
     network_pub: str,
+    *,
+    owners_path: Path | None = None,
+    chain_enabled: bool | None = None,
 ) -> NetworkRuntime:
-    owners_path = data_dir / "owners.json"
+    resolved_owners_path = (data_dir / "owners.json") if owners_path is None else owners_path
+    use_chain = is_chain_enabled() if chain_enabled is None else chain_enabled
+    chain = SepoliaHub(run_dir=run_dir) if use_chain else None
     registry = Registry(run_dir / "registry.json", owners)
-    ledger = Ledger(run_dir / "ledger.json", network_pub)
+    event_log = EventLog(run_dir / "events.jsonl")
+    on_review = chain.submit_review if chain is not None else None
+    ledger = Ledger(run_dir / "ledger.json", network_pub, on_accepted_review=on_review)
     control = ControlStore(run_dir / "control.json")
     nonces = NonceStore(run_dir / "nonces.json")
-    event_log = EventLog(run_dir / "events.jsonl")
     gate = Gate(
         registry=registry,
         ledger=ledger,
         control=control,
         nonces=nonces,
         event_log=event_log,
+        chain=chain,
     )
     return NetworkRuntime(
         run_dir=run_dir,
         data_dir=data_dir,
-        owners_path=owners_path,
+        owners_path=resolved_owners_path,
         registry=registry,
         ledger=ledger,
         control=control,
@@ -194,20 +203,24 @@ def _build_runtime(
         gate=gate,
         network_private_key=network_priv,
         network_public_key=network_pub,
+        chain=chain,
     )
 
 
 def init_network(
     run_dir: Path = DEFAULT_RUN_DIR,
     data_dir: Path = DEFAULT_DATA_DIR,
+    *,
+    owners_path: Path | None = None,
+    chain_enabled: bool | None = None,
 ) -> NetworkRuntime:
     """Create fresh local runtime state, owner/network keys, and the 3 honest agents."""
     if run_dir.exists():
         shutil.rmtree(run_dir)
     run_dir.mkdir(parents=True, exist_ok=True)
-    data_dir.mkdir(parents=True, exist_ok=True)
+    resolved_owners_path = (data_dir / "owners.json") if owners_path is None else owners_path
+    resolved_owners_path.parent.mkdir(parents=True, exist_ok=True)
 
-    owners_path = data_dir / "owners.json"
     owners: dict[str, str] = {}
     owner_privs: dict[str, str] = {}
     for spec in HONEST_AGENTS:
@@ -217,13 +230,23 @@ def init_network(
             owner_privs[owner_id] = priv
             owners[owner_id] = pub
             save_key(run_dir / "keys" / "owners" / f"{owner_id}.key", priv)
-    save_owners(owners_path, owners)
+    save_owners(resolved_owners_path, owners)
 
     net_priv, net_pub = generate_keypair()
     save_key(run_dir / "keys" / "network.key", net_priv)
     save_key(run_dir / "keys" / "network.pub", net_pub)
 
-    runtime = _build_runtime(run_dir, data_dir, owners, net_priv, net_pub)
+    runtime = _build_runtime(
+        run_dir,
+        data_dir,
+        owners,
+        net_priv,
+        net_pub,
+        owners_path=resolved_owners_path,
+        chain_enabled=chain_enabled,
+    )
+    if runtime.chain is not None:
+        runtime.chain.init_session()
     runtime.ledger.reset()
     runtime.control.reset()
     runtime.nonces.reset()
@@ -231,7 +254,7 @@ def init_network(
     runtime.event_log.path.write_text("", encoding="utf-8")
 
     for spec in HONEST_AGENTS:
-        runtime.register_agent(
+        _, entry = runtime.register_agent(
             agent_id=spec["id"],
             name=spec["name"],
             owner_id=spec["owner_id"],
@@ -239,6 +262,12 @@ def init_network(
             capabilities=spec["capabilities"],
             allowed_actions=spec["allowed_actions"],
         )
+        if runtime.chain is not None:
+            runtime.chain.register_agent(
+                entry.profile.id,
+                entry.profile.owner_id,
+                entry.profile.public_key,
+            )
 
     runtime.event_log.append(
         actor="network",
@@ -253,12 +282,24 @@ def init_network(
 def load_network(
     run_dir: Path = DEFAULT_RUN_DIR,
     data_dir: Path = DEFAULT_DATA_DIR,
+    *,
+    owners_path: Path | None = None,
+    chain_enabled: bool | None = None,
 ) -> NetworkRuntime:
-    """Load existing local runtime state from .run/ and data/owners.json."""
-    owners = load_owners(data_dir / "owners.json")
+    """Load existing local runtime state from .run/ and owners.json."""
+    resolved_owners_path = (data_dir / "owners.json") if owners_path is None else owners_path
+    owners = load_owners(resolved_owners_path)
     net_priv = load_key(run_dir / "keys" / "network.key")
     net_pub = load_key(run_dir / "keys" / "network.pub")
-    return _build_runtime(run_dir, data_dir, owners, net_priv, net_pub)
+    return _build_runtime(
+        run_dir,
+        data_dir,
+        owners,
+        net_priv,
+        net_pub,
+        owners_path=resolved_owners_path,
+        chain_enabled=chain_enabled,
+    )
 
 
 def _default_agent(role: str, agent_id: str) -> Any:
@@ -784,5 +825,25 @@ def run_task(
         "abort_reason": None,
         "receipts": [],
     }
-    return workflow.invoke(initial_state)
+    before_scores = runtime.ledger.local_scores()
+    final_state = workflow.invoke(initial_state)
+    if runtime.chain is not None:
+        after_scores = runtime.ledger.local_scores()
+        deltas: dict[str, float] = {}
+        for aid in (final_state.get("white_id"), final_state.get("green_id"), final_state.get("black_id")):
+            if aid:
+                deltas[aid] = 0.0
+        all_ids = set(before_scores) | set(after_scores)
+        for aid in all_ids:
+            diff = round(after_scores.get(aid, 0.0) - before_scores.get(aid, 0.0), 6)
+            if diff != 0.0:
+                deltas[aid] = diff
+        if deltas:
+            runtime.chain.commit_run(
+                task_id=final_state["task_id"],
+                events_path=runtime.event_log.path,
+                deltas=deltas,
+                local_scores=after_scores,
+            )
+    return final_state
 

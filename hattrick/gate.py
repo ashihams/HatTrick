@@ -11,6 +11,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict
 
+from hattrick.chain import ChainError, SepoliaHub
 from hattrick.identity import Envelope, identify_signer, verify_envelope, write_text_atomic
 from hattrick.ledger import MIN_SCORE, Ledger
 from hattrick.log import EventLog
@@ -149,6 +150,7 @@ class Gate:
         control: ControlStore,
         nonces: NonceStore,
         event_log: EventLog,
+        chain: SepoliaHub | None = None,
         timestamp_window_s: float = TIMESTAMP_WINDOW_S,
     ) -> None:
         self.registry = registry
@@ -156,6 +158,7 @@ class Gate:
         self.control = control
         self.nonces = nonces
         self.event_log = event_log
+        self.chain = chain
         self.timestamp_window_s = timestamp_window_s
 
     def _log_decision(
@@ -172,6 +175,15 @@ class Gate:
                 decision="allow" if decision.allowed else "deny",
                 reason=decision.reason,
                 details=details,
+            )
+        except ChainError as exc:
+            if not decision.allowed:
+                return decision
+            return GateDecision(
+                allowed=False,
+                reason=f"chain error: {exc}",
+                culprit=decision.culprit,
+                replayed=decision.replayed,
             )
         except Exception as exc:
             return GateDecision(
@@ -195,6 +207,9 @@ class Gate:
         stopped, stop_reason = self.control.is_stopped(agent_id)
         if stopped:
             return GateDecision(allowed=False, reason=stop_reason or "stopped")
+
+        if self.chain is not None and self.chain.is_revoked(agent_id):
+            return GateDecision(allowed=False, reason=f"agent {agent_id} is revoked on Sepolia")
 
         self.registry.load()
         profile = self.registry.get_profile(agent_id)
@@ -224,6 +239,8 @@ class Gate:
         try:
             denied = self._check_policy_unlocked(agent_id, action)
             decision = denied if denied is not None else GateDecision(allowed=True, reason="eligible")
+        except ChainError as exc:
+            decision = GateDecision(allowed=False, reason=f"chain error: {exc}")
         except Exception as exc:
             decision = GateDecision(allowed=False, reason=f"gate error: {exc}")
         return self._log_decision(agent_id, action, decision, details)
@@ -263,13 +280,23 @@ class Gate:
                     details,
                 )
 
-            # 1. Stop flag check
+            # 1. Stop / revoke flag check (local first, then on-chain Sepolia if enabled)
             stopped, stop_reason = self.control.is_stopped(envelope.sender)
             if stopped:
                 return self._log_decision(
                     envelope.sender,
                     action,
                     GateDecision(allowed=False, reason=stop_reason or "stopped"),
+                    details,
+                )
+            if self.chain is not None and self.chain.is_revoked(envelope.sender):
+                return self._log_decision(
+                    envelope.sender,
+                    action,
+                    GateDecision(
+                        allowed=False,
+                        reason=f"agent {envelope.sender} is revoked on Sepolia",
+                    ),
                     details,
                 )
 
@@ -380,6 +407,8 @@ class Gate:
                 )
 
             decision = GateDecision(allowed=True, reason="ok")
+        except ChainError as exc:
+            decision = GateDecision(allowed=False, reason=f"chain error: {exc}")
         except Exception as exc:
             decision = GateDecision(allowed=False, reason=f"gate error: {exc}")
         return self._log_decision(envelope.sender, action, decision, details)

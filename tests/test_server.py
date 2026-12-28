@@ -130,3 +130,33 @@ def test_single_run_at_a_time_and_mid_run_stop(tmp_path: Path, monkeypatch) -> N
     assert res_res.status_code == 200
     assert "white" not in res_res.json()["stopped"]
 
+
+def test_sync_runs_and_separate_owners_path(tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.setenv("HATTRICK_MODE", "mock")
+    root = Path(__file__).resolve().parent.parent
+    data_dir = tmp_path / "ro_data"
+    data_dir.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(root / "data" / "brief.md", data_dir / "brief.md")
+    shutil.copy2(root / "data" / "truth.json", data_dir / "truth.json")
+    owners_path = tmp_path / "writable" / "owners.json"
+
+    app = create_app(
+        run_dir=tmp_path / "writable" / ".run",
+        data_dir=data_dir,
+        fixtures_dir=root / "fixtures",
+        owners_path=owners_path,
+        sync_runs=True,
+    )
+    client = TestClient(app)
+
+    run_res = client.post("/run?delay=5.0")
+    assert run_res.status_code == 200
+    assert run_res.json()["status"] == "completed"
+    assert not (data_dir / "owners.json").exists()
+    assert owners_path.exists()
+
+    atk_res = client.post("/attack/bad-work")
+    assert atk_res.status_code == 200
+    assert atk_res.json()["result"]["report"]["after"]["bad_white"]["score"] == -7.025
+    assert not (data_dir / "owners.json").exists()
+
