@@ -77,10 +77,15 @@ class ControlStore:
             payload = {"stopped": sorted(stopped)}
             write_text_atomic(self.path, json.dumps(payload, indent=2) + "\n")
 
-    def resume(self, target: str) -> None:
-        """Clear the stop flag for an agent id or 'all'."""
+    def resume(self, target: str, *, agent_ids: list[str] | None = None) -> None:
+        """Clear a stop flag, expanding a global stop when one agent resumes."""
         with self._lock:
             stopped = self._read_unlocked()
+            if target == "all":
+                stopped.discard("all")
+            elif "all" in stopped and agent_ids is not None:
+                stopped.remove("all")
+                stopped.update(agent_id for agent_id in agent_ids if agent_id != target)
             stopped.discard(target)
             payload = {"stopped": sorted(stopped)}
             write_text_atomic(self.path, json.dumps(payload, indent=2) + "\n")

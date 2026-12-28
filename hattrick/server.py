@@ -112,11 +112,18 @@ def create_app(
             with state_lock:
                 if job_state["running"]:
                     return None
-            return init_network(
+            runtime = init_network(
                 run_dir=run_dir,
                 data_dir=data_dir,
                 owners_path=resolved_owners_path,
             )
+            if use_sync_runs and runtime.chain is not None:
+                runtime.chain.wait_idle(timeout_s=180.0)
+                if os.getenv("HATTRICK_SESSION_ID", "").strip():
+                    runtime.ledger.seed_scores(
+                        runtime.chain.scores_for([entry.profile.id for entry in runtime.registry.list_entries()])
+                    )
+            return runtime
 
     def _launch_background(kind: str, fn: Callable[[], dict[str, Any]]) -> JSONResponse:
         if not run_lock.acquire(blocking=False):
@@ -513,6 +520,8 @@ def create_app(
                 owners_path=resolved_owners_path,
             )
             result = run_task(runtime, fixtures_dir=fixtures_dir, delay=effective_delay)
+            if use_sync_runs and runtime.chain is not None:
+                runtime.chain.wait_idle(timeout_s=180.0)
             return {
                 "kind": "run",
                 "aborted": bool(result.get("aborted")),
@@ -580,13 +589,16 @@ def create_app(
             raise HTTPException(status_code=409, detail="Network is resetting; try again in a moment")
         if agent != "all" and runtime.registry.get(agent) is None:
             raise HTTPException(status_code=404, detail=f"Unknown agent: {agent}")
-        runtime.control.resume(agent)
+        agent_ids = [entry.profile.id for entry in runtime.registry.list_entries()]
+        runtime.control.resume(agent, agent_ids=agent_ids)
         runtime.event_log.append(
             actor="human",
             action="resume",
             decision="info",
             reason=f"human resumed {agent}",
         )
+        queued_tx_ids: list[str] = []
+        chain_txs: list[dict[str, Any]] = []
         if runtime.chain is not None:
             targets = (
                 [e.profile.id for e in runtime.registry.list_entries()]
@@ -595,10 +607,36 @@ def create_app(
             )
             for aid in targets:
                 try:
-                    runtime.chain.set_revoked(aid, False)
-                except ChainError:
-                    pass
-        return {"stopped": sorted(runtime.control.read_stopped())}
+                    if runtime.chain.is_revoked(aid):
+                        queued_tx_ids.append(runtime.chain.set_revoked(aid, False))
+                except ChainError as exc:
+                    chain_txs.append({"label": f"setRevoked({aid}, false)", "status": "failed", "error": str(exc)})
+        if runtime.chain is not None and use_sync_runs:
+            # In serverless deployments the transaction worker disappears with
+            # the request. Keep the request alive until un-revoke writes settle.
+            runtime.chain.wait_idle(timeout_s=180.0)
+        if runtime.chain is not None:
+            try:
+                tx_by_id = {
+                    item.get("entry_id"): item
+                    for item in runtime.chain.load_state().get("txs", [])
+                }
+                chain_txs = [
+                    {
+                        "label": tx_by_id.get(tx_id, {}).get("label", "setRevoked"),
+                        "status": tx_by_id.get(tx_id, {}).get("status", "missing"),
+                        "error": tx_by_id.get(tx_id, {}).get("error"),
+                    }
+                    for tx_id in queued_tx_ids
+                ]
+            except ChainError:
+                chain_txs = [{"label": "setRevoked", "status": "unknown", "error": "chain state unavailable"}]
+        chain_synced = all(item["status"] == "confirmed" for item in chain_txs)
+        return {
+            "stopped": sorted(runtime.control.read_stopped()),
+            "chain_synced": chain_synced,
+            "chain_txs": chain_txs,
+        }
 
     @app.post("/reinstate/{agent}")
     def post_reinstate(agent: str) -> dict[str, Any]:

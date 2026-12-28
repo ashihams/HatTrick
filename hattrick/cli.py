@@ -184,7 +184,10 @@ def stop(target: str = typer.Argument(..., help="Agent id or 'all'.")) -> None:
 def resume(target: str = typer.Argument(..., help="Agent id or 'all'.")) -> None:
     """Clear local stop flag, then queue setRevoked(false) on Sepolia if enabled."""
     runtime = load_network()
-    runtime.control.resume(target)
+    runtime.control.resume(
+        target,
+        agent_ids=[entry.profile.id for entry in runtime.registry.list_entries()],
+    )
     runtime.event_log.append(
         actor="human",
         action="resume",

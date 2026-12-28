@@ -1285,6 +1285,7 @@
           : "All Systems Operational";
 
         const sig = JSON.stringify({
+          fresh_view: hasFreshResult,
           running: state.running,
           run_kind: state.run_kind,
           count: events.count,
@@ -1301,9 +1302,20 @@
         });
         if (sig !== lastSignature) {
           lastSignature = sig;
-          renderKpis(state);
-          renderAgents(state);
-          renderBids(state);
+          // A page reload starts a clean run view. The server keeps the
+          // append-only audit history and reputation scores, but old winners
+          // should not look like selections for the next task.
+          const viewState = hasFreshResult
+            ? state
+            : {
+                ...state,
+                selected_agents: [],
+                bids: [],
+                agents: state.agents.map((agent) => ({ ...agent, selected: false })),
+              };
+          renderKpis(viewState);
+          renderAgents(viewState);
+          renderBids(viewState);
           renderEvents(events);
           renderChainPanel(state);
           renderReport(state);
@@ -1372,8 +1384,13 @@
 
       document.getElementById("resumeAllBtn").addEventListener("click", async () => {
         try {
-          await postJson("/resume/all");
-          setNotice("Cleared stop flag for all agents.", false);
+          const payload = await postJson("/resume/all");
+          if (payload.chain_synced === false) {
+            const failed = (payload.chain_txs || []).filter((tx) => tx.status !== "confirmed").length;
+            setNotice("Local stop cleared; " + failed + " Sepolia un-revoke transaction(s) still need attention.", true);
+          } else {
+            setNotice("Cleared local and Sepolia stop flags for all agents.", false);
+          }
           await refresh();
         } catch (err) {
           setNotice("Error: " + err.message, true);

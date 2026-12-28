@@ -182,7 +182,7 @@ class SepoliaHub:
 
     def init_session(self, *, session_id: str | None = None) -> str:
         """Create a fresh session_id in .run/chain.json so every init registers fresh agents."""
-        sid = session_id or secrets.token_hex(8)
+        sid = session_id or os.getenv("HATTRICK_SESSION_ID", "").strip() or secrets.token_hex(8)
         addr = self._explicit_address or _configured_contract_address(self.run_dir)
         state = _new_chain_state(sid, addr)
         with self._state_lock:
@@ -418,11 +418,22 @@ class SepoliaHub:
         )
         return entry_id
 
-    def wait_idle(self, timeout_s: float = 60.0) -> None:
-        """Block until all currently queued transactions finish (used in tests/CLI checks)."""
+    def wait_idle(self, timeout_s: float = 60.0) -> bool:
+        """Wait for queued transactions and report whether the queue drained."""
         deadline = time.monotonic() + timeout_s
         while self._queue.unfinished_tasks > 0 and time.monotonic() < deadline:
             time.sleep(0.05)
+        return self._queue.unfinished_tasks == 0
+
+    def scores_for(self, agent_ids: list[str]) -> dict[str, float]:
+        """Read cumulative scores for local agent IDs in this session from Sepolia."""
+        state = self.load_state()
+        w3, _ = self._connect(need_key=False)
+        contract = self._contract(w3, state.get("contract_address"))
+        return {
+            agent_id: int(contract.functions.scoreOf(session_agent_id(state["session_id"], agent_id)).call()) / 1000.0
+            for agent_id in agent_ids
+        }
 
     def register_agent(self, agent_id: str, owner_id: str, public_key_b64: str) -> str:
         """Queue register(sha256(session_id + agent_id), owner_addr, key_hash)."""
@@ -431,6 +442,20 @@ class SepoliaHub:
         aid = session_agent_id(sid, agent_id)
         owner_addr = owner_evm_address(sid, owner_id)
         kh = key_hash(public_key_b64)
+        # Vercel uses a fixed session so cold starts can reuse already registered
+        # agents instead of paying for ten duplicate registration transactions.
+        if os.getenv("HATTRICK_SESSION_ID", "").strip():
+            w3, _ = self._connect(need_key=False)
+            contract = self._contract(w3, state.get("contract_address"))
+            registered_owner = str(contract.functions.agents(aid).call()[0])
+            if registered_owner.lower() != "0x0000000000000000000000000000000000000000":
+                if registered_owner.lower() != owner_addr.lower():
+                    raise ChainError(f"On-chain owner mismatch for fixed-session agent {agent_id}")
+                with self._state_lock:
+                    current = self.load_state()
+                    current.setdefault("owners", {})[owner_id] = owner_addr
+                    self._save_state_unlocked(current)
+                return "already-registered"
         return self._enqueue(
             "register",
             f"register {agent_id}",
@@ -555,21 +580,89 @@ class SepoliaHub:
             w3, _ = self._connect(need_key=False)
             contract = self._contract(w3, state.get("contract_address"))
             rid = bytes.fromhex(str(latest["run_id_hex"]).removeprefix("0x"))
-            chain_hash = "0x" + bytes(contract.functions.runHash(rid).call()).hex().lower()
-            local_hash = "0x" + canonical_log_hash(events_path).hex().lower()
-            issues: list[str] = []
-            if chain_hash != local_hash:
-                issues.append(f"logHash mismatch (local={local_hash[:14]}.. chain={chain_hash[:14]}..)")
-
+            # The run hash is a snapshot taken when commitRun was queued. The
+            # append-only audit log naturally gains resume/attack events later,
+            # so hashing its current tail would falsely mismatch an old run.
+            local_hash = str(latest.get("log_hash_hex") or "").lower()
+            if not local_hash:
+                local_hash = "0x" + canonical_log_hash(events_path).hex().lower()
             sid = state["session_id"]
-            for agent_id, local_score in sorted(local_scores.items()):
-                aid = session_agent_id(sid, agent_id)
-                chain_raw = int(contract.functions.scoreOf(aid).call())
-                local_raw = score_to_thousandths(local_score)
-                if chain_raw != local_raw:
-                    issues.append(
-                        f"{agent_id} score mismatch (local={local_raw / 1000.0:.3f} chain={chain_raw / 1000.0:.3f})"
-                    )
+
+            # The confirmed transaction receipt is the most reliable source
+            # immediately after a write: a public RPC read replica may lag its
+            # own receipt briefly when contract storage is queried at "latest".
+            tx_hash = latest.get("tx_hash")
+            if tx_hash:
+                try:
+                    from web3.logs import DISCARD
+
+                    receipt = w3.eth.get_transaction_receipt(tx_hash)
+                    committed = contract.events.RunCommitted().process_receipt(receipt, errors=DISCARD)
+                    scored = contract.events.Scored().process_receipt(receipt, errors=DISCARD)
+                    matching_runs = [
+                        item for item in committed
+                        if bytes(item["args"]["runId"]) == rid
+                    ]
+                    if matching_runs:
+                        event_hash = "0x" + bytes(matching_runs[-1]["args"]["logHash"]).hex().lower()
+                        event_scores = {
+                            bytes(item["args"]["id"]): int(item["args"]["score"])
+                            for item in scored
+                        }
+                        issues = []
+                        if event_hash != local_hash:
+                            issues.append(f"logHash mismatch (local={local_hash[:14]}.. chain={event_hash[:14]}..)")
+                        expected_scores = latest.get("local_scores_milli") or {
+                            aid: score_to_thousandths(score) for aid, score in local_scores.items()
+                        }
+                        for agent_id, score_milli in sorted(expected_scores.items()):
+                            aid = session_agent_id(sid, agent_id)
+                            chain_raw = event_scores.get(aid)
+                            if chain_raw != int(score_milli):
+                                shown = "missing" if chain_raw is None else f"{chain_raw / 1000.0:.3f}"
+                                issues.append(
+                                    f"{agent_id} score mismatch (local={int(score_milli) / 1000.0:.3f} chain={shown})"
+                                )
+                        if issues:
+                            return {
+                                "status": "Mismatch",
+                                "detail": "; ".join(issues),
+                                "tx_hash": tx_hash,
+                                "local_log_hash": local_hash,
+                                "chain_log_hash": event_hash,
+                            }
+                        return {
+                            "status": "Match",
+                            "detail": "run log hash and all agent scores match the confirmed Sepolia transaction",
+                            "tx_hash": tx_hash,
+                            "local_log_hash": local_hash,
+                            "chain_log_hash": event_hash,
+                        }
+                except (AttributeError, ImportError, NotImplementedError):
+                    # Lightweight fake providers in unit tests do not expose receipts.
+                    pass
+
+            issues: list[str] = []
+            chain_hash = "0x" + "00" * 32
+            # Public RPC load balancers can acknowledge a receipt before every
+            # read replica exposes its storage writes. Retry brief mismatches.
+            for attempt in range(5):
+                chain_hash = "0x" + bytes(contract.functions.runHash(rid).call()).hex().lower()
+                issues = []
+                if chain_hash != local_hash:
+                    issues.append(f"logHash mismatch (local={local_hash[:14]}.. chain={chain_hash[:14]}..)")
+
+                for agent_id, local_score in sorted(local_scores.items()):
+                    aid = session_agent_id(sid, agent_id)
+                    chain_raw = int(contract.functions.scoreOf(aid).call())
+                    local_raw = score_to_thousandths(local_score)
+                    if chain_raw != local_raw:
+                        issues.append(
+                            f"{agent_id} score mismatch (local={local_raw / 1000.0:.3f} chain={chain_raw / 1000.0:.3f})"
+                        )
+                if not issues or attempt == 4:
+                    break
+                time.sleep(1.0)
         except Exception as exc:
             return {"status": "Not verified", "detail": _redact_secret(str(exc))}
 

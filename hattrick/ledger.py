@@ -169,6 +169,15 @@ class Ledger:
             self._state = _LedgerState()
             self._save_unlocked()
 
+    def seed_scores(self, scores: dict[str, float]) -> None:
+        """Seed cumulative reputation scores from the chain at serverless cold start."""
+        with self._lock:
+            self._load_unlocked()
+            for agent_id, score in scores.items():
+                record = self._get_or_create_unlocked(agent_id)
+                record.score = round(float(score), 6)
+            self._save_unlocked()
+
     def load(self) -> None:
         """Reload ledger state from disk; raise LedgerError on unreadable/corrupt data."""
         with self._lock:
