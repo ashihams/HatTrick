@@ -132,9 +132,17 @@ def create_app(
                 result = fn()
                 with state_lock:
                     job_state["last_result"] = result
+                    job_state["running"] = False
+                    job_state["finished_at"] = time.time()
                 return JSONResponse(
                     status_code=200,
-                    content={"status": "completed", "kind": kind, "result": result},
+                    content={
+                        "status": "completed",
+                        "kind": kind,
+                        "result": result,
+                        "state": get_state(),
+                        "events": get_events(),
+                    },
                 )
             except Exception as exc:
                 with state_lock:
@@ -143,7 +151,8 @@ def create_app(
             finally:
                 with state_lock:
                     job_state["running"] = False
-                    job_state["finished_at"] = time.time()
+                    if job_state["finished_at"] is None:
+                        job_state["finished_at"] = time.time()
                 run_lock.release()
 
         def _worker() -> None:
@@ -178,7 +187,7 @@ def create_app(
     def _readonly_sepolia_payload() -> dict[str, Any]:
         assert readonly_sepolia_ref is not None
         now = time.time()
-        if ro_cache["payload"] is not None and (now - ro_cache["ts"]) < 60.0:
+        if ro_cache["payload"] is not None and (now - ro_cache["ts"]) < 120.0:
             return ro_cache["payload"]
         addr = str(readonly_sepolia_ref["contract_address"])
         owners_links = {
@@ -204,7 +213,7 @@ def create_app(
             w3 = Web3(
                 Web3.HTTPProvider(
                     readonly_sepolia_ref["rpc_url"],
-                    request_kwargs={"timeout": 8.0},
+                    request_kwargs={"timeout": 5.0},
                 )
             )
             if int(w3.eth.chain_id) != SEPOLIA_CHAIN_ID:
@@ -325,6 +334,7 @@ def create_app(
                     "log_valid": True,
                     "log_count": 0,
                     "log_error": None,
+                    "sync_runs": use_sync_runs,
                     **_empty_chain_payload(),
                     **snap,
                 }
@@ -360,6 +370,7 @@ def create_app(
                     "log_valid": True,
                     "log_count": 0,
                     "log_error": None,
+                    "sync_runs": use_sync_runs,
                     **_empty_chain_payload(),
                     **snap,
                 }
@@ -373,6 +384,7 @@ def create_app(
             "log_valid": verify.valid,
             "log_count": verify.count,
             "log_error": verify.error,
+            "sync_runs": use_sync_runs,
             **chain_info,
             **snap,
         }

@@ -1207,6 +1207,11 @@
       let latestEvents = [];
       let isRunning = false;
       let lastSignature = "";
+      let pollInFlight = false;
+      let pollTimer = null;
+      let failCount = 0;
+      let isSyncMode = false;
+      let stickyLastResult = null;
 
       const agentsBody = document.getElementById("agentsBody");
       const eventsBody = document.getElementById("eventsBody");
@@ -1363,7 +1368,10 @@
       }
 
       function renderReport(state) {
-        const last = state.last_result;
+        const last = state.last_result || (isSyncMode ? stickyLastResult : null);
+        if (last) {
+          stickyLastResult = last;
+        }
         if (!last) {
           reportPanel.classList.remove("visible");
           return;
@@ -1527,19 +1535,81 @@
         }
       }
 
+      function applySnapshot(state, events) {
+        if (typeof state.sync_runs === "boolean") {
+          isSyncMode = state.sync_runs;
+          if (isSyncMode && pollTimer !== null) {
+            clearInterval(pollTimer);
+            pollTimer = null;
+          } else if (!isSyncMode && pollTimer === null) {
+            pollTimer = setInterval(refresh, 1000);
+          }
+        }
+
+        updateRunButtons(state.running);
+        runBadge.textContent = state.running
+          ? "RUNNING · " + String(state.run_kind || "").toUpperCase()
+          : "IDLE";
+
+        if (state.last_error) {
+          setNotice("Last run error: " + state.last_error, true);
+        }
+
+        const vstatus = String(state.verify_status || "Not verified");
+        opStatus.classList.toggle("invalid", !state.log_valid || vstatus === "Mismatch");
+        chainMeta.textContent = "chain: " + String(state.chain_mode || "off") + " · " + vstatus;
+        opStatusText.textContent = !state.log_valid
+          ? "Event Chain Compromised"
+          : vstatus === "Mismatch"
+          ? "Sepolia Verification Mismatch"
+          : state.running
+          ? "Run In Progress"
+          : "All Systems Operational";
+
+        const sig = JSON.stringify({
+          running: state.running,
+          run_kind: state.run_kind,
+          count: events.count,
+          valid: events.valid,
+          chain_mode: state.chain_mode,
+          verify_status: state.verify_status,
+          verify_detail: state.verify_detail,
+          tx_sig: (state.txs || []).map((t) => [t.label, t.status, t.tx_hash]),
+          stopped: state.stopped,
+          scores: state.agents.map((a) => [a.id, a.score, a.status]),
+          last: state.last_result ? state.finished_at : stickyLastResult ? "sticky" : null,
+        });
+        if (sig !== lastSignature) {
+          lastSignature = sig;
+          renderTicker(state);
+          renderAgents(state);
+          renderEvents(events);
+          renderChainPanel(state);
+          renderReport(state);
+        }
+      }
+
       async function triggerRun() {
         const delayVal = Number(delayInput.value);
         const clamped = Number.isFinite(delayVal) ? Math.min(Math.max(delayVal, 0), 10) : 0.5;
         try {
-          await postJson("/run?delay=" + encodeURIComponent(String(clamped)));
-          setNotice("Started task run (delay=" + clamped + "s). Stop remains active.", false);
-          await refresh();
+          const payload = await postJson("/run?delay=" + encodeURIComponent(String(clamped)));
+          if (payload.result) stickyLastResult = payload.result;
+          if (payload.state && payload.events) {
+            applySnapshot(payload.state, payload.events);
+            setNotice("Completed task run (serverless snapshot; live Sepolia stays read-only).", false);
+          } else {
+            setNotice("Started task run (delay=" + clamped + "s). Stop remains active.", false);
+            await refresh();
+          }
         } catch (err) {
           setNotice("Error starting run: " + err.message, true);
         }
       }
 
       async function refresh() {
+        if (pollInFlight) return;
+        pollInFlight = true;
         try {
           const [stateRes, eventsRes] = await Promise.all([fetch("/state"), fetch("/events")]);
           if (!stateRes.ok || !eventsRes.ok) {
@@ -1547,49 +1617,18 @@
           }
           const state = await stateRes.json();
           const events = await eventsRes.json();
-
-          updateRunButtons(state.running);
-          runBadge.textContent = state.running
-            ? "RUNNING · " + String(state.run_kind || "").toUpperCase()
-            : "IDLE";
-
-          if (state.last_error) {
-            setNotice("Last run error: " + state.last_error, true);
-          }
-
-          const vstatus = String(state.verify_status || "Not verified");
-          opStatus.classList.toggle("invalid", !state.log_valid || vstatus === "Mismatch");
-          chainMeta.textContent = "chain: " + String(state.chain_mode || "off") + " · " + vstatus;
-          opStatusText.textContent = !state.log_valid
-            ? "Event Chain Compromised"
-            : vstatus === "Mismatch"
-            ? "Sepolia Verification Mismatch"
-            : state.running
-            ? "Run In Progress"
-            : "All Systems Operational";
-
-          const sig = JSON.stringify({
-            running: state.running,
-            run_kind: state.run_kind,
-            count: events.count,
-            valid: events.valid,
-            chain_mode: state.chain_mode,
-            verify_status: state.verify_status,
-            tx_sig: (state.txs || []).map((t) => [t.label, t.status, t.tx_hash]),
-            stopped: state.stopped,
-            scores: state.agents.map((a) => [a.id, a.score, a.status]),
-            last: state.finished_at,
-          });
-          if (sig !== lastSignature) {
-            lastSignature = sig;
-            renderTicker(state);
-            renderAgents(state);
-            renderEvents(events);
-            renderChainPanel(state);
-            renderReport(state);
+          failCount = 0;
+          applySnapshot(state, events);
+          if (state.sync_runs) {
+            setNotice("Ready (serverless demo mode: click Run or any Attack; live Sepolia verification is read-only).", false);
           }
         } catch (err) {
-          setNotice("Polling failed: " + err.message, true);
+          failCount += 1;
+          if (failCount >= 2 || !lastSignature) {
+            setNotice("Polling failed: " + err.message, true);
+          }
+        } finally {
+          pollInFlight = false;
         }
       }
 
@@ -1623,9 +1662,15 @@
         btn.addEventListener("click", async () => {
           const name = btn.getAttribute("data-attack");
           try {
-            await postJson("/attack/" + encodeURIComponent(name));
-            setNotice("Started attack: " + name + " (from fresh state).", false);
-            await refresh();
+            const payload = await postJson("/attack/" + encodeURIComponent(name));
+            if (payload.result) stickyLastResult = payload.result;
+            if (payload.state && payload.events) {
+              applySnapshot(payload.state, payload.events);
+              setNotice("Completed attack: " + name + " (from fresh state).", false);
+            } else {
+              setNotice("Started attack: " + name + " (from fresh state).", false);
+              await refresh();
+            }
           } catch (err) {
             setNotice("Error starting attack: " + err.message, true);
           }
@@ -1645,7 +1690,6 @@
       });
 
       refresh();
-      setInterval(refresh, 1000);
     })();
   </script>
 </body>
