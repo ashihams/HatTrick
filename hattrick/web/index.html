@@ -1346,7 +1346,7 @@
           ["Active", String(activeCount), "accent-emerald"],
           ["Events Verified", String(state.log_count), "accent-cyan"],
           ["Hash Chain", state.log_valid ? "VALID" : "INVALID", state.log_valid ? "accent-emerald" : "accent-rose"],
-          ["Chain Mode", String(state.chain_mode || "off").toUpperCase(), state.chain_mode === "sepolia" ? "accent-violet" : ""],
+          ["Chain Mode", String(state.chain_mode || "off").toUpperCase(), String(state.chain_mode || "").startsWith("sepolia") ? "accent-violet" : ""],
           ["Sepolia Verify", vstatus.toUpperCase(), vstatus === "Match" ? "accent-emerald" : vstatus === "Mismatch" ? "accent-rose" : vstatus === "Pending" ? "accent-cyan" : ""],
           ["Run Status", state.running ? String(state.run_kind || "running").toUpperCase() : "IDLE", state.running ? "accent-violet" : ""],
           ["Min Score Floor", String(state.min_score), "accent-violet"],

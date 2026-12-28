@@ -13,7 +13,15 @@ from fastapi import FastAPI, HTTPException, Query
 from fastapi.responses import HTMLResponse, JSONResponse
 
 from hattrick.attacks import run_attack
-from hattrick.chain import ChainError, etherscan_address_url, etherscan_tx_url
+from hattrick.chain import (
+    SEPOLIA_CHAIN_ID,
+    ChainError,
+    SepoliaHub,
+    etherscan_address_url,
+    etherscan_tx_url,
+    run_id_bytes,
+    session_agent_id,
+)
 from hattrick.ledger import MIN_SCORE
 from hattrick.llm import DEFAULT_FIXTURES_DIR
 from hattrick.orchestrator import (
@@ -50,6 +58,7 @@ def create_app(
     owners_path: Path | None = None,
     default_delay: float = 0.0,
     sync_runs: bool | None = None,
+    readonly_sepolia_ref: dict[str, Any] | None = None,
 ) -> FastAPI:
     """Create a FastAPI app sharing .run/ state with the CLI."""
     resolved_owners_path = (data_dir / "owners.json") if owners_path is None else owners_path
@@ -58,6 +67,7 @@ def create_app(
     run_lock = threading.Lock()
     state_lock = threading.Lock()
     init_lock = threading.Lock()
+    ro_cache: dict[str, Any] = {"ts": 0.0, "payload": None}
     job_state: dict[str, Any] = {
         "running": False,
         "run_kind": None,
@@ -165,8 +175,86 @@ def create_app(
             "verify_detail": "Sepolia chain is off",
         }
 
+    def _readonly_sepolia_payload() -> dict[str, Any]:
+        assert readonly_sepolia_ref is not None
+        now = time.time()
+        if ro_cache["payload"] is not None and (now - ro_cache["ts"]) < 60.0:
+            return ro_cache["payload"]
+        addr = str(readonly_sepolia_ref["contract_address"])
+        owners_links = {
+            oid: etherscan_address_url(evm_addr)
+            for oid, evm_addr in readonly_sepolia_ref.get("owners", {}).items()
+        }
+        txs_out = [
+            {
+                "kind": t["kind"],
+                "label": t["label"],
+                "status": t["status"],
+                "tx_hash": t["tx_hash"],
+                "url": etherscan_tx_url(t["tx_hash"]),
+                "error": None,
+            }
+            for t in readonly_sepolia_ref.get("txs", [])
+        ]
+        verify_status = "Not verified"
+        verify_detail = "Could not reach public Sepolia RPC"
+        try:
+            from web3 import Web3
+
+            w3 = Web3(
+                Web3.HTTPProvider(
+                    readonly_sepolia_ref["rpc_url"],
+                    request_kwargs={"timeout": 8.0},
+                )
+            )
+            if int(w3.eth.chain_id) != SEPOLIA_CHAIN_ID:
+                raise ChainError("Non-Sepolia RPC chain id")
+            abi_path = Path(__file__).resolve().parent.parent / "contracts" / "HatTrickHub.json"
+            import json as _json
+
+            abi = _json.loads(abi_path.read_text(encoding="utf-8"))["abi"]
+            contract = w3.eth.contract(address=w3.to_checksum_address(addr), abi=abi)
+            sid = str(readonly_sepolia_ref["session_id"])
+            rid = run_id_bytes(sid, str(readonly_sepolia_ref["task_id"]))
+            chain_hash = "0x" + bytes(contract.functions.runHash(rid).call()).hex().lower()
+            expected_hash = str(readonly_sepolia_ref["expected_log_hash"]).lower()
+            issues: list[str] = []
+            if chain_hash != expected_hash:
+                issues.append("reference run logHash mismatch")
+            for aid, exp_milli in readonly_sepolia_ref.get("expected_scores_milli", {}).items():
+                got = int(contract.functions.scoreOf(session_agent_id(sid, aid)).call())
+                if got != int(exp_milli):
+                    issues.append(f"{aid} score mismatch ({got / 1000:.3f} != {exp_milli / 1000:.3f})")
+            if issues:
+                verify_status = "Mismatch"
+                verify_detail = "; ".join(issues)
+            else:
+                verify_status = "Match"
+                verify_detail = (
+                    f"Live read-only Sepolia check for {readonly_sepolia_ref['task_id']} "
+                    "(writes disabled on public demo; run locally for new txs)"
+                )
+        except Exception as exc:
+            verify_status = "Not verified"
+            verify_detail = f"Read-only RPC check unavailable: {exc}"
+
+        payload = {
+            "chain_mode": "sepolia (read-only)",
+            "contract_address": addr,
+            "contract_url": etherscan_address_url(addr),
+            "owners_etherscan": owners_links,
+            "txs": txs_out,
+            "verify_status": verify_status,
+            "verify_detail": verify_detail,
+        }
+        ro_cache["ts"] = now
+        ro_cache["payload"] = payload
+        return payload
+
     def _chain_payload(runtime: NetworkRuntime) -> dict[str, Any]:
         if runtime.chain is None:
+            if readonly_sepolia_ref is not None:
+                return _readonly_sepolia_payload()
             return _empty_chain_payload()
         try:
             cstate = runtime.chain.load_state()
