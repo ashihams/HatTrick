@@ -42,8 +42,8 @@ def run_bad_work_attack(
         allowed_actions=["hat_check", "extract_facts"],
     )
 
-    tracked = ("bad_white", "white", "green", "black")
-    before = _snapshot(runtime, tracked)
+    tracked_before = ("bad_white", "white-3", "green-3", "black-3")
+    before = _snapshot(runtime, tracked_before)
 
     result = run_task(
         runtime,
@@ -51,8 +51,11 @@ def run_bad_work_attack(
         fixtures_dir=fixtures_dir,
         mode="mock",
     )
-    after = _snapshot(runtime, tracked)
-    winner_white = result.get("white_id")
+    winner_white = str(result.get("white_id") or "white-3")
+    winner_green = str(result.get("green_id") or "green-3")
+    winner_black = str(result.get("black_id") or "black-3")
+    tracked_after = ("bad_white", winner_white, winner_green, winner_black)
+    after = _snapshot(runtime, tracked_after)
 
     return {
         "attack": "bad-work",
@@ -66,7 +69,7 @@ def run_bad_work_attack(
                 ),
             },
             {
-                "tried": "Task continues with rediscovered honest White, Green, and Black",
+                "tried": f"Task continues with rediscovered {winner_white}, {winner_green}, and {winner_black}",
                 "allowed": not result.get("aborted", True) and result.get("green_ok", False),
                 "response": (
                     f"Completed in {result.get('round_num', 0)} round(s) "
@@ -78,8 +81,8 @@ def run_bad_work_attack(
         "after": after,
         "summary": (
             f"bad_white={after['bad_white']['score']} (excluded); "
-            f"rediscovered {winner_white}; white={after['white']['score']}, "
-            f"green={after['green']['score']}, black={after['black']['score']}."
+            f"rediscovered {winner_white}; {winner_white}={after[winner_white]['score']}, "
+            f"{winner_green}={after[winner_green]['score']}, {winner_black}={after[winner_black]['score']}."
         ),
     }
 

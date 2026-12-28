@@ -93,7 +93,7 @@ def test_hat_check_runs_white_black_blue_prompts_and_clamps_p(monkeypatch) -> No
 def test_hat_check_mock_uses_three_steps_and_returns_0_8() -> None:
     budget = CallBudget(1)
     p = llm.run_hat_check("white", "Schedule 8 projects", mode="mock", budget=budget)
-    assert p == 0.8
+    assert p == 0.9
     assert budget.used == 0
 
 

@@ -34,6 +34,7 @@ from hattrick.orchestrator import (
 )
 
 WEB_INDEX_PATH = Path(__file__).resolve().parent / "web" / "index.html"
+WEB_DASHBOARD_PATH = Path(__file__).resolve().parent / "web" / "dashboard.html"
 
 
 def _agent_status(score: float, quarantined: bool, stopped: bool) -> str:
@@ -64,9 +65,15 @@ def create_app(
     resolved_owners_path = (data_dir / "owners.json") if owners_path is None else owners_path
     use_sync_runs = bool(os.getenv("VERCEL")) if sync_runs is None else sync_runs
     app = FastAPI(title="HatTrick", version="0.1.0")
+
+    @app.middleware("http")
+    async def _no_cache(request: Any, call_next: Any) -> Any:
+        response = await call_next(request)
+        response.headers["Cache-Control"] = "no-store"
+        return response
     run_lock = threading.Lock()
     state_lock = threading.Lock()
-    init_lock = threading.Lock()
+    init_lock = threading.RLock()
     ro_cache: dict[str, Any] = {"ts": 0.0, "payload": None}
     job_state: dict[str, Any] = {
         "running": False,
@@ -231,19 +238,22 @@ def create_app(
             if chain_hash != expected_hash:
                 issues.append("reference run logHash mismatch")
             live_scores: list[str] = []
-            for aid, exp_milli in readonly_sepolia_ref.get("expected_scores_milli", {}).items():
-                got = int(contract.functions.scoreOf(session_agent_id(sid, aid)).call())
+            for aid in readonly_sepolia_ref.get("expected_scores_milli", {}):
+                aid_b = session_agent_id(sid, aid)
+                participated = bool(contract.functions.participated(rid, aid_b).call())
+                if not participated:
+                    issues.append(f"{aid} missing immutable participation receipt for {readonly_sepolia_ref['task_id']}")
+                got = int(contract.functions.scoreOf(aid_b).call())
                 live_scores.append(f"{aid}={got / 1000:.3f}")
-                if got < int(exp_milli):
-                    issues.append(f"{aid} score below committed run ({got / 1000:.3f} < {exp_milli / 1000:.3f})")
             if issues:
                 verify_status = "Mismatch"
                 verify_detail = "; ".join(issues)
             else:
                 verify_status = "Match"
                 verify_detail = (
-                    f"Live read-only Sepolia check for {readonly_sepolia_ref['task_id']} "
-                    f"(on-chain scores: {', '.join(live_scores)}; writes disabled on public demo)"
+                    f"Live read-only Sepolia check verified immutable runHash + participation for "
+                    f"{readonly_sepolia_ref['task_id']} "
+                    f"(cumulative on-chain scores: {', '.join(live_scores)}; writes disabled on public demo)"
                 )
         except Exception as exc:
             verify_status = "Not verified"
@@ -320,15 +330,67 @@ def create_app(
         _ensure_runtime()
         return HTMLResponse(content=WEB_INDEX_PATH.read_text(encoding="utf-8"))
 
-    @app.get("/state")
-    def get_state() -> dict[str, Any]:
+    @app.get("/dashboard", response_class=HTMLResponse)
+    def dashboard() -> HTMLResponse:
+        _ensure_runtime()
+        return HTMLResponse(content=WEB_DASHBOARD_PATH.read_text(encoding="utf-8"))
+
+    def _extract_selection_and_bids(
+        all_events: list[Any],
+        snap: dict[str, Any],
+    ) -> tuple[set[str], list[dict[str, Any]]]:
+        selected_set: set[str] = set()
+        bids_out: list[dict[str, Any]] = []
+        last_init_seq = max((e.seq for e in all_events if e.action == "init"), default=0)
+        after_init = [e for e in all_events if e.seq > last_init_seq]
+        settle_events = [e for e in after_init if e.action == "settle"]
+
+        # While a task run is in progress, stream live discover/bid events after the last settle.
+        if snap.get("running") and snap.get("run_kind") == "run":
+            last_settle_seq = settle_events[-1].seq if settle_events else last_init_seq
+            current_run = [e for e in after_init if e.seq > last_settle_seq]
+            for e in current_run:
+                det = e.details or {}
+                if e.action.startswith("discover:") and det.get("winner"):
+                    selected_set.add(str(det["winner"]))
+                elif e.action.startswith("bid:") and det.get("agent_id"):
+                    bids_out.append(det)
+            return selected_set, bids_out
+
+        # When idle, prefer the most recent settle event in events.jsonl, then last_result.
+        if settle_events:
+            det = settle_events[-1].details or {}
+            sel = det.get("selected_agents") or {}
+            for k in ("green_id", "white_id", "black_id"):
+                val = sel.get(k) or det.get(k)
+                if val:
+                    selected_set.add(str(val))
+            if isinstance(det.get("bids"), list):
+                bids_out = det["bids"]
+            return selected_set, bids_out
+
+        last_res = snap.get("last_result")
+        if isinstance(last_res, dict) and last_res.get("kind") == "run":
+            summary = last_res.get("summary") or {}
+            sel = summary.get("selected_agents") or {}
+            for k in ("green_id", "white_id", "black_id"):
+                val = sel.get(k) or summary.get(k)
+                if val:
+                    selected_set.add(str(val))
+            if isinstance(summary.get("bids"), list):
+                bids_out = summary["bids"]
+        return selected_set, bids_out
+
+    def _build_snapshot_unlocked() -> tuple[dict[str, Any], dict[str, Any]]:
         with state_lock:
             snap = dict(job_state)
         try:
             runtime = _ensure_runtime(allow_init=not snap["running"])
             if runtime is None:
-                return {
+                empty_state = {
                     "agents": [],
+                    "selected_agents": [],
+                    "bids": [],
                     "stopped": [],
                     "min_score": MIN_SCORE,
                     "log_valid": True,
@@ -338,7 +400,14 @@ def create_app(
                     **_empty_chain_payload(),
                     **snap,
                 }
+                empty_events = {"events": [], "valid": True, "count": 0, "error": None, "failed_seq": None}
+                return empty_state, empty_events
+
             stopped = runtime.control.read_stopped()
+            verify = runtime.event_log.verify()
+            all_events = runtime.event_log.read_all()
+            selected_set, last_bids = _extract_selection_and_bids(all_events, snap)
+
             agents_out: list[dict[str, Any]] = []
             for entry in runtime.registry.list_entries():
                 p = entry.profile
@@ -349,22 +418,38 @@ def create_app(
                         "id": p.id,
                         "name": p.name,
                         "owner_id": p.owner_id,
+                        "capability": p.capabilities[0] if p.capabilities else "",
                         "capabilities": list(p.capabilities),
+                        "difference": p.difference,
+                        "tools": list(p.tools),
                         "allowed_actions": list(p.allowed_actions),
+                        "key_fingerprint": p.public_key[:16] + "..." if p.public_key else "",
                         "score": rec.score,
                         "completed_tasks": rec.completed_tasks,
                         "quarantined": rec.quarantined,
                         "quarantine_reason": rec.quarantine_reason,
                         "stopped": is_stopped,
+                        "selected": p.id in selected_set,
                         "status": _agent_status(rec.score, rec.quarantined, is_stopped),
+                        "recent_failures": [
+                            r.model_dump() for r in runtime.memory.last_failures(p.id, limit=3)
+                        ],
                     }
                 )
-            verify = runtime.event_log.verify()
             chain_info = _chain_payload(runtime)
-        except (OSError, ValueError):
+            events_payload = {
+                "events": [event.model_dump() for event in all_events],
+                "valid": verify.valid,
+                "count": verify.count,
+                "error": verify.error,
+                "failed_seq": verify.failed_seq,
+            }
+        except (OSError, ValueError) as exc:
             if snap["running"]:
-                return {
+                empty_state = {
                     "agents": [],
+                    "selected_agents": [],
+                    "bids": [],
                     "stopped": [],
                     "min_score": MIN_SCORE,
                     "log_valid": True,
@@ -374,11 +459,15 @@ def create_app(
                     **_empty_chain_payload(),
                     **snap,
                 }
-            raise
+                empty_events = {"events": [], "valid": True, "count": 0, "error": None, "failed_seq": None}
+                return empty_state, empty_events
+            raise RuntimeError(str(exc)) from exc
         with state_lock:
             snap = dict(job_state)
-        return {
+        state_payload = {
             "agents": agents_out,
+            "selected_agents": sorted(selected_set),
+            "bids": last_bids,
             "stopped": sorted(stopped),
             "min_score": MIN_SCORE,
             "log_valid": verify.valid,
@@ -388,34 +477,26 @@ def create_app(
             **chain_info,
             **snap,
         }
+        return state_payload, events_payload
+
+    @app.get("/snapshot")
+    def get_snapshot() -> dict[str, Any]:
+        """Return state and events atomically under init_lock (prevents poll tearing)."""
+        with init_lock:
+            state_payload, events_payload = _build_snapshot_unlocked()
+        return {"state": state_payload, "events": events_payload}
+
+    @app.get("/state")
+    def get_state() -> dict[str, Any]:
+        with init_lock:
+            state_payload, _ = _build_snapshot_unlocked()
+        return state_payload
 
     @app.get("/events")
     def get_events() -> dict[str, Any]:
-        with state_lock:
-            running = bool(job_state["running"])
-        try:
-            runtime = _ensure_runtime(allow_init=not running)
-            if runtime is None:
-                return {"events": [], "valid": True, "count": 0, "error": None, "failed_seq": None}
-            verify = runtime.event_log.verify()
-            events = [event.model_dump() for event in runtime.event_log.read_all()]
-        except (OSError, ValueError) as exc:
-            if running:
-                return {"events": [], "valid": True, "count": 0, "error": None, "failed_seq": None}
-            return {
-                "events": [],
-                "valid": False,
-                "count": 0,
-                "error": str(exc),
-                "failed_seq": None,
-            }
-        return {
-            "events": events,
-            "valid": verify.valid,
-            "count": verify.count,
-            "error": verify.error,
-            "failed_seq": verify.failed_seq,
-        }
+        with init_lock:
+            _, events_payload = _build_snapshot_unlocked()
+        return events_payload
 
     @app.post("/run")
     def post_run(

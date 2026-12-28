@@ -8,7 +8,7 @@ from collections.abc import Callable, Mapping
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from pydantic import BaseModel, ConfigDict, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from hattrick.identity import is_valid_public_key, sign_dict, verify_dict, write_text_atomic
 
@@ -31,11 +31,54 @@ class Profile(BaseModel):
     public_key: str
     capabilities: list[str]
     allowed_actions: list[str]
+    difference: str = ""
+    system_prompt: str = ""
+    tools: list[str] = Field(default_factory=list)
     owner_sig: str = ""
 
     def signable_dict(self) -> dict[str, Any]:
         """Return all profile fields covered by owner_sig."""
         return self.model_dump(exclude={"owner_sig"})
+
+
+class AgentProfileSpec(BaseModel):
+    """Static agent profile definition stored in data/agents.json (no private key secrets)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    id: str
+    name: str = ""
+    capability: str
+    difference: str
+    owner: str
+    system_prompt: str
+    tools: list[str]
+    allowed_actions: list[str]
+    key: str
+
+
+def load_agent_profiles(path: Path) -> list[AgentProfileSpec]:
+    """Load and validate static agent profile definitions from data/agents.json."""
+    try:
+        raw = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        raise RegistryError(f"Failed to read agent profiles {path}: {exc}") from exc
+    if not isinstance(raw, list) or not raw:
+        raise RegistryError(f"Agent profiles file {path} must contain a non-empty JSON list")
+    specs: list[AgentProfileSpec] = []
+    seen_ids: set[str] = set()
+    for item in raw:
+        try:
+            spec = AgentProfileSpec.model_validate(item)
+        except ValidationError as exc:
+            raise RegistryError(f"Invalid agent profile spec in {path}: {exc}") from exc
+        if not spec.id.strip() or not spec.owner.strip() or not spec.capability.strip():
+            raise RegistryError(f"Agent profile spec in {path} has empty id, owner, or capability")
+        if spec.id in seen_ids:
+            raise RegistryError(f"Duplicate agent profile id in {path}: {spec.id!r}")
+        seen_ids.add(spec.id)
+        specs.append(spec)
+    return specs
 
 
 class RegistryEntry(BaseModel):
@@ -56,6 +99,9 @@ def create_signed_profile(
     public_key: str,
     capabilities: list[str],
     allowed_actions: list[str],
+    difference: str = "",
+    system_prompt: str = "",
+    tools: list[str] | None = None,
 ) -> Profile:
     """Create a Profile signed by the given owner private key."""
     profile = Profile(
@@ -65,6 +111,9 @@ def create_signed_profile(
         public_key=public_key,
         capabilities=list(capabilities),
         allowed_actions=list(allowed_actions),
+        difference=difference,
+        system_prompt=system_prompt,
+        tools=list(tools or []),
         owner_sig="",
     )
     owner_sig = sign_dict(owner_private_key, profile.signable_dict())

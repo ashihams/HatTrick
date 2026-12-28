@@ -192,10 +192,11 @@ def test_gate_denies_when_revoked_on_chain(tmp_path: Path) -> None:
     root = Path(__file__).resolve().parent.parent
     shutil.copy2(root / "data" / "brief.md", data_dir / "brief.md")
     shutil.copy2(root / "data" / "truth.json", data_dir / "truth.json")
+    shutil.copy2(root / "data" / "agents.json", data_dir / "agents.json")
     rt = init_network(run_dir=tmp_path / ".run", data_dir=data_dir, chain_enabled=False)
-    rt.gate.chain = SimpleNamespace(is_revoked=lambda aid: aid == "white")  # type: ignore[assignment]
+    rt.gate.chain = SimpleNamespace(is_revoked=lambda aid: aid == "white-3")  # type: ignore[assignment]
 
-    env = sign_envelope(rt.agent_private_key("white"), "white", "t1", "extract_facts", {})
+    env = sign_envelope(rt.agent_private_key("white-3"), "white-3", "t1", "extract_facts", {})
     decision = rt.gate.check_before(env, "extract_facts")
     assert not decision.allowed
     assert "revoked" in decision.reason.lower()
@@ -208,6 +209,7 @@ def test_attacks_always_run_with_chain_off(tmp_path: Path, monkeypatch) -> None:
     root = Path(__file__).resolve().parent.parent
     shutil.copy2(root / "data" / "brief.md", data_dir / "brief.md")
     shutil.copy2(root / "data" / "truth.json", data_dir / "truth.json")
+    shutil.copy2(root / "data" / "agents.json", data_dir / "agents.json")
 
     report = run_attack("impersonation", run_dir=tmp_path / ".run", data_dir=data_dir)
     assert report["after"]["mallory"]["score"] == -10.0

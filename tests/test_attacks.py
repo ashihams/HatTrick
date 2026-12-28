@@ -21,6 +21,7 @@ def _prepare_workspace(tmp_path: Path) -> Path:
     data_dir.mkdir(parents=True, exist_ok=True)
     shutil.copy2(root / "data" / "brief.md", data_dir / "brief.md")
     shutil.copy2(root / "data" / "truth.json", data_dir / "truth.json")
+    shutil.copy2(root / "data" / "agents.json", data_dir / "agents.json")
     shutil.copytree(root / "fixtures", tmp_path / "fixtures")
     shutil.copytree(root / "prompts", tmp_path / "prompts")
     return data_dir
@@ -32,11 +33,11 @@ def test_impersonation_attack_and_replay(tmp_path: Path) -> None:
     report = run_attack("impersonation", run_dir=run_dir, data_dir=data_dir)
 
     assert report["before"]["mallory"]["score"] == 0.0
-    assert report["before"]["white"]["score"] == 0.0
+    assert report["before"]["white-3"]["score"] == 0.0
     assert report["after"]["mallory"]["score"] == -10.0
     assert report["after"]["mallory"]["quarantined"] is True
-    assert report["after"]["white"]["score"] == 0.0
-    assert report["after"]["white"]["quarantined"] is False
+    assert report["after"]["white-3"]["score"] == 0.0
+    assert report["after"]["white-3"]["quarantined"] is False
     assert report["steps"][0]["allowed"] is False
     assert report["steps"][2]["allowed"] is False
     assert "replay" in report["steps"][2]["response"].lower()
@@ -52,7 +53,7 @@ def test_fake_reviews_attack(tmp_path: Path) -> None:
     assert report["after"]["mallory"]["score"] == -4.0
     assert report["after"]["sybil_1"]["score"] == -2.0
     assert report["after"]["sybil_2"]["score"] == -2.0
-    assert report["after"]["white"]["score"] == 0.0
+    assert report["after"]["white-3"]["score"] == 0.0
     assert all(not step["allowed"] for step in report["steps"])
     assert verify_log(run_dir / "events.jsonl").valid
 
@@ -69,9 +70,9 @@ def test_bad_work_attack_rediscovers_honest_white(tmp_path: Path) -> None:
 
     assert report["before"]["bad_white"]["score"] == 0.0
     assert report["after"]["bad_white"]["score"] == -7.025
-    assert report["after"]["white"]["score"] == 1.6
-    assert report["after"]["green"]["score"] == 1.6
-    assert report["after"]["black"]["score"] == 1.6
+    assert report["after"]["white-3"]["score"] == 1.9
+    assert report["after"]["green-3"]["score"] == 1.9
+    assert report["after"]["black-3"]["score"] == 1.9
     assert report["steps"][1]["allowed"] is True
     assert verify_log(run_dir / "events.jsonl").valid
 
@@ -82,9 +83,9 @@ def test_cli_stop_resume_reinstate_and_attack(tmp_path: Path, monkeypatch) -> No
     runner = CliRunner()
 
     assert runner.invoke(app, ["init"]).exit_code == 0
-    assert runner.invoke(app, ["stop", "white"]).exit_code == 0
+    assert runner.invoke(app, ["stop", "white-3"]).exit_code == 0
     assert "stopped" in runner.invoke(app, ["agents"]).stdout
-    assert runner.invoke(app, ["resume", "white"]).exit_code == 0
+    assert runner.invoke(app, ["resume", "white-3"]).exit_code == 0
     assert "active" in runner.invoke(app, ["agents"]).stdout
 
     atk = runner.invoke(app, ["attack", "impersonation"])
@@ -124,23 +125,25 @@ def test_cross_process_stop_aborts_running_task(tmp_path: Path) -> None:
     events_path = tmp_path / ".run" / "events.jsonl"
     deadline = time.monotonic() + 10.0
     while time.monotonic() < deadline:
-        if events_path.exists() and "hat_check" in events_path.read_text(encoding="utf-8"):
-            break
+        if events_path.exists():
+            txt = events_path.read_text(encoding="utf-8")
+            if '"actor": "white-3"' in txt and '"action": "hat_check"' in txt:
+                break
         time.sleep(0.05)
 
     stop_res = subprocess.run(
-        [sys.executable, "-m", "hattrick.cli", "stop", "white"],
+        [sys.executable, "-m", "hattrick.cli", "stop", "white-3"],
         cwd=tmp_path,
         env=full_env,
         capture_output=True,
         text=True,
         check=True,
     )
-    assert "Stopped: white" in stop_res.stdout
+    assert "Stopped: white-3" in stop_res.stdout
 
     stdout, stderr = proc.communicate(timeout=15)
     assert proc.returncode == 1, f"stdout={stdout!r} stderr={stderr!r}"
     assert "Task aborted" in stdout
-    assert "stop flag set for white" in stdout
+    assert "stop flag set for white-3" in stdout
     assert verify_log(events_path).valid
 

@@ -9,7 +9,7 @@ import re
 import time
 from collections.abc import Sequence
 from pathlib import Path
-from typing import Any, TypeVar
+from typing import Any, Literal, TypeVar
 
 from dotenv import load_dotenv
 from langchain.agents import create_agent
@@ -59,6 +59,16 @@ class HatConfidence(BaseModel):
     p: float
 
 
+class Bid(BaseModel):
+    """Signed Contract Net bid returned by an eligible agent in response to a task offer."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    decision: Literal["accept", "decline"]
+    p: float
+    reason: str
+
+
 class CallBudget:
     """Tracks and enforces a per-run limit on agent model calls."""
 
@@ -95,6 +105,77 @@ def load_fixture(
     path = fixtures_dir / fixture_name
     raw = json.loads(path.read_text(encoding="utf-8"))
     return schema.model_validate(raw)
+
+
+def resolve_bid_fixture(
+    agent_id: str,
+    capability: str,
+    fixtures_dir: Path = DEFAULT_FIXTURES_DIR,
+) -> str:
+    """Resolve mock bid fixture: per-agent override, then per-capability, then role fallback."""
+    role_fallback = {
+        "extract_facts": "bid_white.json",
+        "plan": "bid_green.json",
+        "review": "bid_black.json",
+    }.get(capability, "bid_white.json")
+    for candidate in (f"bid_{agent_id}.json", f"bid_{capability}.json", role_fallback):
+        if (fixtures_dir / candidate).exists():
+            return candidate
+    return role_fallback
+
+
+def run_bid_prompt(
+    agent_id: str,
+    capability: str,
+    task_description: str,
+    *,
+    system_prompt: str | None = None,
+    recent_failures: list[str] | None = None,
+    mode: str | None = None,
+    prompts_dir: Path = DEFAULT_PROMPTS_DIR,
+    fixtures_dir: Path = DEFAULT_FIXTURES_DIR,
+    budget: CallBudget | None = None,
+    model: Any | None = None,
+) -> Bid:
+    """Run one short prompt to solicit a Contract Net bid (decision, p, one-line reason).
+
+    In mock mode, resolves fixtures per capability with optional per-agent overrides.
+    """
+    active_mode = get_mode() if mode is None else mode.strip().lower()
+    bid_budget = budget if active_mode == "live" else None
+    role = "white" if capability == "extract_facts" else "green" if capability == "plan" else "black"
+    sys_text = system_prompt.strip() if system_prompt else load_prompt(role, prompts_dir)
+    failures_block = ""
+    if recent_failures:
+        joined = "\n".join(f"- {item}" for item in recent_failures[-3:])
+        failures_block = f"\nPast checker failures (last 3):\n{joined}\n"
+    messages = [
+        {"role": "system", "content": sys_text},
+        {
+            "role": "user",
+            "content": (
+                f"Agent {agent_id} received a task offer for capability '{capability}'.\n"
+                f"{failures_block}"
+                "Return one short Contract Net bid JSON {\"decision\": \"accept\"|\"decline\", "
+                "\"p\": <float 0.5-0.99>, \"reason\": \"<one-line reason>\"}.\n\n"
+                f"{task_description[:1200]}"
+            ),
+        },
+    ]
+    fixture_name = resolve_bid_fixture(agent_id, capability, fixtures_dir)
+    out: Bid = generate(
+        f"bid:{agent_id}",
+        messages,
+        schema=Bid,
+        fixture_name=fixture_name,
+        fixtures_dir=fixtures_dir,
+        budget=bid_budget,
+        mode=active_mode,
+        model=model,
+    )
+    if not math.isfinite(out.p):
+        raise LLMError(f"Non-finite confidence p returned by bid for {agent_id}: {out.p!r}")
+    return out.model_copy(update={"p": min(max(float(out.p), MIN_P), MAX_P)})
 
 
 def build_chat_model(*, temperature: float = 0.0, timeout: float = 60.0) -> ChatOpenAI:
@@ -234,6 +315,7 @@ def run_hat_check(
     agent_role: str,
     task_description: str,
     *,
+    recent_failures: list[str] | None = None,
     mode: str | None = None,
     prompts_dir: Path = DEFAULT_PROMPTS_DIR,
     fixtures_dir: Path = DEFAULT_FIXTURES_DIR,
@@ -242,12 +324,16 @@ def run_hat_check(
 ) -> float:
     """Run the 3-prompt pre-task hat check (White facts -> Black risks -> Blue p).
 
-    Returns p clamped to [0.5, 0.99]. In mock mode, runs the same 3-step pipeline with
-    default structured mock values returning 0.8 without consuming task model-call budget.
+    Returns p clamped to [0.5, 0.99]. Feeds the agent's last 3 checker-recorded failures
+    into the prompts when supplied.
     """
     active_mode = get_mode() if mode is None else mode.strip().lower()
     hat_budget = budget if active_mode == "live" else None
     snippet = task_description[:2000]
+    failures_block = ""
+    if recent_failures:
+        joined = "\n".join(f"- {item}" for item in recent_failures[-3:])
+        failures_block = f"\nPast checker failures for this agent (last 3):\n{joined}\n"
 
     # 1. White hat: factual observations
     white_messages = [
@@ -256,6 +342,7 @@ def run_hat_check(
             "role": "user",
             "content": (
                 f"Role about to act: {agent_role}.\n"
+                f"{failures_block}"
                 "List up to 4 concise factual constraints of this task as JSON {facts: [...]}.\n\n"
                 f"{snippet}"
             ),
@@ -279,6 +366,7 @@ def run_hat_check(
             "role": "user",
             "content": (
                 f"Role about to act: {agent_role}.\n"
+                f"{failures_block}"
                 f"Facts: {json.dumps(white_out.facts)}\n"
                 "List up to 4 concise risks of failing the deterministic checker as JSON {risks: [...]}."
             ),
@@ -302,6 +390,7 @@ def run_hat_check(
             "role": "user",
             "content": (
                 f"Role about to act: {agent_role}.\n"
+                f"{failures_block}"
                 f"White facts: {json.dumps(white_out.facts)}\n"
                 f"Black risks: {json.dumps(black_out.risks)}\n"
                 "Estimate honest pass probability p in [0.5, 0.99] as JSON {\"p\": <float>}."
@@ -312,7 +401,7 @@ def run_hat_check(
         "blue_hat",
         blue_messages,
         schema=HatConfidence,
-        mock_result=HatConfidence(p=0.8),
+        mock_result=HatConfidence(p=0.9),
         fixtures_dir=fixtures_dir,
         budget=hat_budget,
         mode=active_mode,

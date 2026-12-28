@@ -45,7 +45,7 @@ def run_fake_reviews_attack(
             allowed_actions=[],
         )
 
-    tracked = ("mallory", "sybil_1", "sybil_2", "white")
+    tracked = ("mallory", "sybil_1", "sybil_2", "white-3")
     before = _snapshot(runtime, tracked)
 
     # Attempt 1: sybil_1 submits a review for mallory with no task receipt.
@@ -114,7 +114,7 @@ def run_fake_reviews_attack(
         "summary": (
             f"Both fake reviews rejected (same owner + missing/forged receipt). "
             f"mallory={after['mallory']['score']}, sybil_1={after['sybil_1']['score']}, "
-            f"sybil_2={after['sybil_2']['score']}, white={after['white']['score']}."
+            f"sybil_2={after['sybil_2']['score']}, white-3={after['white-3']['score']}."
         ),
     }
 

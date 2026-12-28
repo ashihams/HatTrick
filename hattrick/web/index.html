@@ -34,11 +34,7 @@
       --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
     }
 
-    * {
-      box-sizing: border-box;
-      margin: 0;
-      padding: 0;
-    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
 
     html {
       scroll-behavior: smooth;
@@ -57,7 +53,6 @@
       -webkit-font-smoothing: antialiased;
     }
 
-    /* Ambient Floating Orbs */
     .ambient {
       position: fixed;
       inset: 0;
@@ -75,19 +70,20 @@
     }
 
     .orb-violet {
-      width: 560px;
-      height: 560px;
-      top: -210px;
+      width: 580px;
+      height: 580px;
+      top: -220px;
       left: 50%;
       transform: translateX(-50%);
       background: var(--violet-soft);
       opacity: 0.52;
+      animation-name: floatOrbCenter;
     }
 
     .orb-cyan {
       width: 440px;
       height: 440px;
-      top: 220px;
+      top: 240px;
       left: -140px;
       background: var(--cyan-soft);
       opacity: 0.16;
@@ -100,7 +96,7 @@
       height: 380px;
       bottom: 80px;
       right: -120px;
-      background: rgba(16, 185, 129, 0.25);
+      background: rgba(16, 185, 129, 0.24);
       opacity: 0.14;
       animation-duration: 9s;
       animation-delay: -1s;
@@ -109,10 +105,6 @@
     @keyframes floatOrb {
       from { transform: translateY(0) scale(1); }
       to { transform: translateY(-20px) scale(1.05); }
-    }
-
-    .orb-violet {
-      animation-name: floatOrbCenter;
     }
 
     @keyframes floatOrbCenter {
@@ -183,47 +175,34 @@
       transition: color 0.25s var(--ease);
     }
 
-    .nav-links a:hover {
-      color: #ffffff;
-    }
+    .nav-links a:hover { color: #ffffff; }
 
     .nav-cta {
       border: none;
       border-radius: 9999px;
       background: #ffffff;
       color: #030303;
+      text-decoration: none;
       font-family: var(--font-sans);
       font-size: 12px;
       font-weight: 600;
       padding: 9px 18px;
-      cursor: pointer;
       transition: transform 0.25s var(--ease), opacity 0.25s var(--ease);
       white-space: nowrap;
     }
 
-    .nav-cta:hover {
-      transform: translateY(-1px);
-      opacity: 0.92;
-    }
+    .nav-cta:hover { transform: translateY(-1px); opacity: 0.92; }
 
-    .nav-cta:disabled {
-      opacity: 0.45;
-      cursor: not-allowed;
-    }
-
-    main {
-      position: relative;
-      z-index: 1;
-    }
+    main { position: relative; z-index: 1; }
 
     /* Hero */
     .hero {
       max-width: 1120px;
       margin: 0 auto;
-      padding: 132px 24px 68px;
+      padding: 158px 24px 96px;
       text-align: center;
       background:
-        radial-gradient(ellipse 65% 55% at 50% 0%, rgba(139, 92, 246, 0.26), transparent 68%),
+        radial-gradient(ellipse 65% 55% at 50% 0%, rgba(139, 92, 246, 0.28), transparent 68%),
         radial-gradient(ellipse 40% 45% at 15% 55%, rgba(6, 182, 212, 0.08), transparent 72%);
     }
 
@@ -240,7 +219,7 @@
       text-transform: uppercase;
       letter-spacing: 0.2em;
       color: var(--text-muted);
-      margin-bottom: 24px;
+      margin-bottom: 28px;
       animation: fadeUp 0.6s var(--ease) both;
     }
 
@@ -254,11 +233,11 @@
 
     .hero h1 {
       font-family: var(--font-serif);
-      font-size: clamp(56px, 9.2vw, 118px);
+      font-size: clamp(60px, 10vw, 128px);
       font-weight: 400;
       line-height: 0.9;
       letter-spacing: -0.04em;
-      margin-bottom: 24px;
+      margin-bottom: 28px;
       animation: fadeUp 0.7s var(--ease) 0.1s both;
     }
 
@@ -272,17 +251,15 @@
       font-style: italic;
     }
 
-    @keyframes shimmerText {
-      to { background-position: 200% center; }
-    }
+    @keyframes shimmerText { to { background-position: 200% center; } }
 
     .hero-sub {
       max-width: 672px;
-      margin: 0 auto 38px;
+      margin: 0 auto 42px;
       color: var(--text-muted);
-      font-size: 17px;
+      font-size: 18px;
       font-weight: 300;
-      line-height: 1.6;
+      line-height: 1.62;
       animation: fadeUp 0.7s var(--ease) 0.25s both;
     }
 
@@ -291,11 +268,10 @@
       flex-wrap: wrap;
       align-items: center;
       justify-content: center;
-      gap: 18px;
-      animation: fadeUp 0.7s var(--ease) 0.4s both;
+      gap: 20px;
+      animation: fadeUp 0.7s var(--ease) 0.45s both;
     }
 
-    /* Shiny Border Button */
     .shiny-wrap {
       position: relative;
       display: inline-flex;
@@ -309,7 +285,7 @@
 
     .shiny-wrap:hover {
       transform: translateY(-2px);
-      box-shadow: 0 0 36px -8px var(--violet);
+      box-shadow: 0 0 38px -8px var(--violet);
     }
 
     .shiny-wrap::before {
@@ -322,84 +298,37 @@
       animation: spinBorder 4s linear infinite;
     }
 
-    @keyframes spinBorder {
-      to { transform: rotate(360deg); }
-    }
+    @keyframes spinBorder { to { transform: rotate(360deg); } }
 
     .shiny-inner {
       position: relative;
       z-index: 1;
-      border: none;
+      display: inline-block;
       border-radius: 9999px;
       background: #0a0a0a;
       color: #ffffff;
+      text-decoration: none;
       font-family: var(--font-sans);
       font-size: 14px;
       font-weight: 600;
       letter-spacing: 0.02em;
-      padding: 15px 38px;
-      cursor: pointer;
+      padding: 16px 40px;
       transition: background 0.25s var(--ease);
     }
 
-    .shiny-inner:hover {
-      background: #121216;
-    }
+    .shiny-inner:hover { background: #141418; }
 
-    .shiny-inner:disabled {
-      opacity: 0.5;
-      cursor: not-allowed;
-    }
-
-    .ghost-btn {
-      border: 1px solid var(--border);
-      background: rgba(255, 255, 255, 0.03);
+    .text-link {
       color: var(--text-muted);
-      border-radius: 9999px;
-      padding: 14px 24px;
-      font-family: var(--font-sans);
-      font-size: 13px;
+      text-decoration: none;
+      font-size: 14px;
       font-weight: 400;
-      cursor: pointer;
-      backdrop-filter: blur(16px);
-      transition: border-color 0.25s var(--ease), color 0.25s var(--ease), background 0.25s var(--ease);
+      padding: 12px 10px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+      transition: color 0.25s var(--ease), border-color 0.25s var(--ease);
     }
 
-    .ghost-btn:hover {
-      color: #ffffff;
-      border-color: rgba(255, 255, 255, 0.26);
-      background: rgba(255, 255, 255, 0.07);
-    }
-
-    .ghost-btn.danger:hover {
-      border-color: rgba(251, 113, 133, 0.55);
-      color: var(--rose);
-    }
-
-    .delay-pill {
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      padding: 10px 16px;
-      border-radius: 9999px;
-      border: 1px solid var(--border-soft);
-      background: rgba(10, 10, 10, 0.7);
-      font-family: var(--font-mono);
-      font-size: 11px;
-      color: var(--text-muted);
-    }
-
-    .delay-pill input {
-      width: 48px;
-      background: transparent;
-      border: none;
-      border-bottom: 1px solid var(--border);
-      color: #ffffff;
-      font-family: var(--font-mono);
-      font-size: 11px;
-      text-align: center;
-      outline: none;
-    }
+    .text-link:hover { color: #ffffff; border-color: rgba(6, 182, 212, 0.65); }
 
     @keyframes fadeUp {
       from { opacity: 0; transform: translateY(20px); }
@@ -442,11 +371,7 @@
       color: rgba(255, 255, 255, 0.42);
     }
 
-    .ticker-val {
-      font-size: 15px;
-      color: #ffffff;
-    }
-
+    .ticker-val { font-size: 15px; color: #ffffff; }
     .accent-violet { color: #a78bfa; }
     .accent-cyan { color: #22d3ee; }
     .accent-emerald { color: var(--emerald); }
@@ -461,7 +386,7 @@
     .section {
       max-width: 1160px;
       margin: 0 auto;
-      padding: 64px 24px 0;
+      padding: 88px 24px 0;
     }
 
     .section-head {
@@ -470,7 +395,7 @@
       align-items: flex-end;
       justify-content: space-between;
       gap: 16px;
-      margin-bottom: 28px;
+      margin-bottom: 34px;
     }
 
     .section-kicker {
@@ -479,50 +404,22 @@
       text-transform: uppercase;
       letter-spacing: 0.2em;
       color: rgba(255, 255, 255, 0.45);
-      margin-bottom: 8px;
+      margin-bottom: 10px;
     }
 
     .section-title {
       font-family: var(--font-serif);
-      font-size: clamp(36px, 4.5vw, 52px);
+      font-size: clamp(38px, 4.8vw, 56px);
       font-weight: 400;
       line-height: 1;
       letter-spacing: -0.03em;
     }
 
-    /* Toast / Notice */
-    .notice {
-      max-width: 1160px;
-      margin: 24px auto 0;
-      padding: 0 24px;
-    }
-
-    .notice-box {
-      padding: 14px 20px;
-      border-radius: 16px;
-      background: var(--surface);
-      backdrop-filter: blur(16px);
-      border: 1px solid var(--border);
-      font-family: var(--font-mono);
-      font-size: 12px;
-      color: var(--text-muted);
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 16px;
-      min-height: 46px;
-    }
-
-    .notice-box.error {
-      border-color: rgba(251, 113, 133, 0.45);
-      color: var(--rose);
-    }
-
-    /* 3-Column Feature/Attack Grid */
+    /* 3-Column Feature Grid */
     .grid-3 {
       display: grid;
       grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 20px;
+      gap: 22px;
     }
 
     .card {
@@ -531,11 +428,11 @@
       background: var(--surface-card);
       backdrop-filter: blur(16px);
       -webkit-backdrop-filter: blur(16px);
-      padding: 36px 32px;
+      padding: 40px 34px;
       display: flex;
       flex-direction: column;
       justify-content: space-between;
-      gap: 22px;
+      gap: 20px;
       transition:
         transform 0.35s var(--ease),
         border-color 0.35s var(--ease),
@@ -544,7 +441,7 @@
     }
 
     .card:hover {
-      transform: translateY(-10px);
+      transform: translateY(-12px);
       border-color: rgba(139, 92, 246, 0.4);
       background: var(--surface-card-hover);
       box-shadow: 0 0 28px -10px rgba(139, 92, 246, 0.45);
@@ -563,238 +460,42 @@
       transition: transform 0.35s var(--ease);
     }
 
-    .card:hover .card-icon {
-      transform: scale(1.1) rotate(-4deg);
-    }
-
-    .icon-violet {
-      background: rgba(139, 92, 246, 0.14);
-      color: #c4b5fd;
-    }
-
-    .icon-cyan {
-      background: rgba(6, 182, 212, 0.14);
-      color: #67e8f9;
-    }
-
-    .icon-emerald {
-      background: rgba(16, 185, 129, 0.14);
-      color: #6ee7b7;
-    }
+    .card:hover .card-icon { transform: scale(1.1) rotate(-4deg); }
+    .icon-violet { background: rgba(139, 92, 246, 0.14); color: #c4b5fd; }
+    .icon-cyan { background: rgba(6, 182, 212, 0.14); color: #67e8f9; }
+    .icon-emerald { background: rgba(16, 185, 129, 0.14); color: #6ee7b7; }
 
     .card h3 {
       font-family: var(--font-serif);
-      font-size: 32px;
+      font-size: 34px;
       font-weight: 400;
       line-height: 1.05;
       letter-spacing: -0.02em;
-      margin-top: 14px;
+      margin-top: 16px;
     }
 
     .card p {
       color: var(--text-muted);
       font-size: 14px;
       font-weight: 300;
-      margin-top: 10px;
+      margin-top: 12px;
+      line-height: 1.6;
     }
 
-    .card-btn {
+    .card-link {
       align-self: flex-start;
-      border: 1px solid var(--border);
-      border-radius: 9999px;
-      background: rgba(10, 10, 10, 0.75);
-      color: #ffffff;
-      font-family: var(--font-sans);
-      font-size: 12px;
-      font-weight: 600;
-      letter-spacing: 0.04em;
-      padding: 10px 20px;
-      cursor: pointer;
-      transition: border-color 0.25s var(--ease), background 0.25s var(--ease);
-    }
-
-    .card-btn:hover {
-      border-color: rgba(6, 182, 212, 0.55);
-      background: rgba(6, 182, 212, 0.12);
-    }
-
-    .card-btn:disabled {
-      opacity: 0.45;
-      cursor: not-allowed;
-    }
-
-    /* Report panel */
-    .report-panel {
-      margin-top: 20px;
-      border-radius: 20px;
-      border: 1px solid var(--border);
-      background: var(--surface);
-      backdrop-filter: blur(16px);
-      padding: 22px 26px;
-      display: none;
-    }
-
-    .report-panel.visible {
-      display: block;
-    }
-
-    .report-summary {
-      font-size: 14px;
-      color: #ffffff;
-      margin-bottom: 12px;
-      font-weight: 600;
-    }
-
-    .report-steps {
-      list-style: none;
-      display: grid;
-      gap: 8px;
-      font-family: var(--font-mono);
-      font-size: 12px;
-      color: var(--text-muted);
-    }
-
-    /* Agents Table Panel */
-    .glass-panel {
-      border-radius: 24px;
-      border: 1px solid var(--border);
-      background: var(--surface);
-      backdrop-filter: blur(16px);
-      -webkit-backdrop-filter: blur(16px);
-      overflow: hidden;
-    }
-
-    .panel-bar {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      padding: 18px 24px;
-      border-bottom: 1px solid var(--border-soft);
-    }
-
-    .panel-actions {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-    }
-
-    .table-scroll {
-      overflow-x: auto;
-    }
-
-    table {
-      width: 100%;
-      border-collapse: collapse;
-      min-width: 780px;
-    }
-
-    th {
-      text-align: left;
-      padding: 14px 20px;
-      font-family: var(--font-mono);
-      font-size: 10px;
-      font-weight: 400;
-      text-transform: uppercase;
-      letter-spacing: 0.2em;
-      color: var(--text-dim);
-      border-bottom: 1px solid var(--border-soft);
-    }
-
-    td {
-      padding: 16px 20px;
-      font-size: 13px;
-      border-bottom: 1px solid var(--border-soft);
-      vertical-align: middle;
-    }
-
-    tr:last-child td {
-      border-bottom: none;
-    }
-
-    .agent-id {
-      font-family: var(--font-mono);
-      font-weight: 600;
-      color: #c4b5fd;
-    }
-
-    .agent-sub {
-      display: block;
-      font-size: 11px;
-      color: var(--text-dim);
-      margin-top: 2px;
-    }
-
-    .chip-row {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 6px;
-    }
-
-    .chip {
+      color: var(--cyan);
+      text-decoration: none;
       font-family: var(--font-mono);
       font-size: 11px;
-      padding: 3px 9px;
-      border-radius: 9999px;
-      border: 1px solid var(--border);
-      background: rgba(255, 255, 255, 0.03);
-      color: var(--text-muted);
-    }
-
-    .score-cell {
-      font-family: var(--font-mono);
-      font-size: 14px;
-      font-weight: 600;
-    }
-
-    .status-pill {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      font-family: var(--font-mono);
-      font-size: 10px;
-      text-transform: uppercase;
       letter-spacing: 0.14em;
-      padding: 5px 11px;
-      border-radius: 9999px;
-      border: 1px solid var(--border);
+      text-transform: uppercase;
+      transition: opacity 0.2s var(--ease);
     }
 
-    .status-active { color: var(--emerald); border-color: rgba(16, 185, 129, 0.4); background: rgba(16, 185, 129, 0.09); }
-    .status-stopped { color: #fbbf24; border-color: rgba(251, 191, 36, 0.4); background: rgba(251, 191, 36, 0.09); }
-    .status-quarantined, .status-excluded { color: var(--rose); border-color: rgba(251, 113, 133, 0.45); background: rgba(251, 113, 133, 0.1); }
+    .card-link:hover { opacity: 0.8; }
 
-    .row-btns {
-      display: flex;
-      gap: 8px;
-      flex-wrap: wrap;
-    }
-
-    .mini-btn {
-      border: 1px solid var(--border);
-      border-radius: 9999px;
-      background: rgba(255, 255, 255, 0.03);
-      color: #ffffff;
-      font-family: var(--font-sans);
-      font-size: 11px;
-      font-weight: 600;
-      padding: 6px 12px;
-      cursor: pointer;
-      transition: border-color 0.2s var(--ease), background 0.2s var(--ease);
-    }
-
-    .mini-btn:hover {
-      border-color: rgba(139, 92, 246, 0.55);
-      background: rgba(139, 92, 246, 0.14);
-    }
-
-    .mini-btn.warn:hover {
-      border-color: rgba(251, 113, 133, 0.55);
-      background: rgba(251, 113, 133, 0.12);
-    }
-
-    /* Dark IDE-style Event Timeline */
+    /* Dark IDE Code Block */
     .ide-window {
       border-radius: 24px;
       border: 1px solid var(--border);
@@ -815,72 +516,51 @@
       background: rgba(255, 255, 255, 0.02);
     }
 
-    .ide-dots {
-      display: flex;
-      align-items: center;
-      gap: 7px;
-    }
-
-    .ide-dot {
-      width: 10px;
-      height: 10px;
-      border-radius: 9999px;
-      opacity: 0.45;
-    }
-
+    .ide-dots { display: flex; align-items: center; gap: 7px; }
+    .ide-dot { width: 10px; height: 10px; border-radius: 9999px; opacity: 0.45; }
     .dot-r { background: #ef4444; }
     .dot-y { background: #f59e0b; }
     .dot-g { background: #10b981; }
+    .ide-file { font-family: var(--font-mono); font-size: 12px; color: var(--text-muted); }
 
-    .ide-file {
-      font-family: var(--font-mono);
-      font-size: 12px;
-      color: var(--text-muted);
-    }
-
-    .ide-body {
-      max-height: 440px;
-      overflow-y: auto;
-      padding: 16px 20px;
-      font-family: var(--font-mono);
-      font-size: 12px;
-      line-height: 1.65;
-    }
-
-    .ev-row {
-      display: grid;
-      grid-template-columns: 44px 70px 104px 175px 1fr;
-      gap: 12px;
-      padding: 7px 8px;
-      border-radius: 8px;
-      border-bottom: 1px solid rgba(255, 255, 255, 0.03);
-      align-items: start;
-    }
-
-    .ev-row:hover {
+    .mini-btn {
+      border: 1px solid var(--border);
+      border-radius: 9999px;
       background: rgba(255, 255, 255, 0.03);
+      color: #ffffff;
+      font-family: var(--font-sans);
+      font-size: 11px;
+      font-weight: 600;
+      padding: 6px 14px;
+      cursor: pointer;
+      transition: border-color 0.2s var(--ease), background 0.2s var(--ease);
     }
 
-    .ev-seq { color: rgba(255, 255, 255, 0.32); }
-    .ev-allow { color: var(--emerald); font-weight: 600; }
-    .ev-deny { color: var(--rose); font-weight: 600; }
-    .ev-info { color: var(--cyan); font-weight: 600; }
-    .ev-actor { color: #a78bfa; word-break: break-word; }
-    .ev-action { color: #22d3ee; word-break: break-word; }
-    .ev-reason { color: rgba(255, 255, 255, 0.78); word-break: break-word; }
+    .mini-btn:hover { border-color: rgba(139, 92, 246, 0.55); background: rgba(139, 92, 246, 0.14); }
+
+    .code-body {
+      padding: 26px 28px;
+      overflow-x: auto;
+      font-family: var(--font-mono);
+      font-size: 13px;
+      line-height: 1.75;
+      color: rgba(255, 255, 255, 0.85);
+    }
+
+    .tok-v { color: #a78bfa; }
+    .tok-c { color: #22d3ee; }
+    .tok-e { color: #34d399; }
+    .tok-g { color: rgba(255, 255, 255, 0.4); }
 
     /* Footer */
     footer {
-      margin-top: 84px;
+      margin-top: 96px;
       background: #050505;
       border-top: 1px solid var(--border-soft);
       padding: 56px 24px 36px;
     }
 
-    .footer-inner {
-      max-width: 1160px;
-      margin: 0 auto;
-    }
+    .footer-inner { max-width: 1160px; margin: 0 auto; }
 
     .footer-grid {
       display: grid;
@@ -897,12 +577,7 @@
       margin-bottom: 12px;
     }
 
-    .footer-desc {
-      color: var(--text-dim);
-      font-size: 13px;
-      font-weight: 300;
-      max-width: 300px;
-    }
+    .footer-desc { color: var(--text-dim); font-size: 13px; font-weight: 300; max-width: 320px; }
 
     .footer-col h4 {
       font-family: var(--font-sans);
@@ -913,13 +588,9 @@
       margin-bottom: 14px;
     }
 
-    .footer-col ul {
-      list-style: none;
-      display: grid;
-      gap: 8px;
-      font-size: 13px;
-      color: var(--text-dim);
-    }
+    .footer-col ul { list-style: none; display: grid; gap: 8px; font-size: 13px; color: var(--text-dim); }
+    .footer-col a { color: var(--text-dim); text-decoration: none; transition: color 0.2s var(--ease); }
+    .footer-col a:hover { color: #ffffff; }
 
     .footer-bottom {
       display: flex;
@@ -962,8 +633,6 @@
     @media (max-width: 900px) {
       .grid-3 { grid-template-columns: 1fr; }
       .footer-grid { grid-template-columns: 1fr 1fr; }
-      .ev-row { grid-template-columns: 40px 62px 1fr; }
-      .ev-action, .ev-reason { grid-column: 1 / -1; }
       .nav-links { display: none; }
     }
   </style>
@@ -976,16 +645,16 @@
   </div>
 
   <nav class="nav-pill" aria-label="Primary navigation">
-    <a class="brand" href="#">
+    <a class="brand" href="/">
       <span class="brand-dot" aria-hidden="true"></span>
       <span class="brand-name">HatTrick</span>
     </a>
     <div class="nav-links">
-      <a href="#attacks">Attacks</a>
-      <a href="#agents">Agents</a>
-      <a href="#timeline">Timeline</a>
+      <a href="#architecture">Architecture</a>
+      <a href="#integration">Protocol</a>
+      <a href="/dashboard#sepolia">Sepolia</a>
     </div>
-    <button class="nav-cta" id="navRunBtn" type="button">Run Task</button>
+    <a class="nav-cta" href="/dashboard">Dashboard</a>
   </nav>
 
   <main>
@@ -996,19 +665,15 @@
       </div>
       <h1>Trust earned in <span class="shimmer">code.</span></h1>
       <p class="hero-sub">
-        Three thinking-hat agents discover each other, sign every envelope with Ed25519,
-        stake confidence before accepting work, and gain or lose reputation strictly by
-        deterministic rule checks.
+        Ten signed agent profiles compete per capability through Contract Net bidding.
+        Plain code gates every envelope with Ed25519, runs thinking-hat checks only on the
+        three winners, and settles reputation strictly against a hidden deterministic checker.
       </p>
       <div class="hero-actions">
         <div class="shiny-wrap">
-          <button class="shiny-inner" id="heroRunBtn" type="button">Run Task</button>
+          <a class="shiny-inner" href="/dashboard">Open Dashboard →</a>
         </div>
-        <button class="ghost-btn danger" id="heroStopAllBtn" type="button">Stop All</button>
-        <label class="delay-pill" for="delayInput">
-          <span>Delay (s)</span>
-          <input id="delayInput" type="number" min="0" max="10" step="0.5" value="0.5" />
-        </label>
+        <a class="text-link" href="/dashboard#attacks">Run adversarial suite</a>
       </div>
     </section>
 
@@ -1016,105 +681,61 @@
       <div class="ticker-track" id="tickerTrack"></div>
     </div>
 
-    <div class="notice">
-      <div class="notice-box" id="noticeBox">
-        <span id="noticeText">Ready. Polling .run/ state every 1s on 127.0.0.1.</span>
-        <span id="runBadge">IDLE</span>
-      </div>
-    </div>
-
-    <section class="section" id="attacks">
+    <section class="section" id="architecture">
       <div class="section-head">
         <div>
-          <div class="section-kicker">Adversarial Suite</div>
-          <h2 class="section-title">Three attacks, reproducible live</h2>
+          <div class="section-kicker">Architecture</div>
+          <h2 class="section-title">How HatTrick enforces trust</h2>
         </div>
       </div>
+
       <div class="grid-3">
         <article class="card">
           <div>
             <div class="card-icon icon-violet">01</div>
-            <h3>Impersonation</h3>
+            <h3>Contract Net Bidding</h3>
             <p>
-              Mallory sends an envelope claiming to be White signed with her own key, then
-              replays a captured real White message.
+              The network picks the planner first, then broadcasts signed offers for facts and
+              review. Plain code ranks bids by score, confidence p, completed tasks, and newest
+              registration—never by an LLM.
             </p>
           </div>
-          <button class="card-btn" data-attack="impersonation" type="button">Run Impersonation</button>
+          <a class="card-link" href="/dashboard#bids">Inspect bids →</a>
         </article>
 
         <article class="card">
           <div>
             <div class="card-icon icon-cyan">02</div>
-            <h3>Fake Reviews</h3>
+            <h3>Fail-Closed Gate</h3>
             <p>
-              Mallory and two sybil accounts under her owner submit reviews with no task
-              receipt and with a forged receipt.
+              Every message and read-only tool call is checked for stop flags, Ed25519 signature,
+              nonce replay, owner-signed permissions (black-4 stays denied), and the -4.0 score
+              floor before and after execution.
             </p>
           </div>
-          <button class="card-btn" data-attack="fake-reviews" type="button">Run Fake Reviews</button>
+          <a class="card-link" href="/dashboard#attacks">Test attacks →</a>
         </article>
 
         <article class="card">
           <div>
             <div class="card-icon icon-emerald">03</div>
-            <h3>Bad Work</h3>
+            <h3>Deterministic Ledger</h3>
             <p>
-              Bad White registers newest so discovery picks it first, stakes p=0.95, and
-              returns a wrong room capacity before Green rediscovers White.
+              Hidden rules R1–R5 verify extracted facts, candidate plans, and peer reviews.
+              Scores update via Brier staking, failures feed into hat-check memory, and run
+              hashes anchor to Sepolia.
             </p>
           </div>
-          <button class="card-btn" data-attack="bad-work" type="button">Run Bad Work</button>
+          <a class="card-link" href="/dashboard#sepolia">Verify on-chain →</a>
         </article>
       </div>
-
-      <div class="report-panel" id="reportPanel">
-        <div class="report-summary" id="reportSummary"></div>
-        <ul class="report-steps" id="reportSteps"></ul>
-      </div>
     </section>
 
-    <section class="section" id="agents">
+    <section class="section" id="integration">
       <div class="section-head">
         <div>
-          <div class="section-kicker">Registry &amp; Ledger</div>
-          <h2 class="section-title">Agent profiles &amp; controls</h2>
-        </div>
-        <div class="panel-actions">
-          <button class="ghost-btn danger" id="stopAllBtn" type="button">Stop All</button>
-          <button class="ghost-btn" id="resumeAllBtn" type="button">Resume All</button>
-        </div>
-      </div>
-
-      <div class="glass-panel">
-        <div class="panel-bar">
-          <span class="ide-file">registry.json · ledger.json · control.json</span>
-          <span class="ide-file" id="stoppedBanner">stopped: none</span>
-        </div>
-        <div class="table-scroll">
-          <table>
-            <thead>
-              <tr>
-                <th>Agent</th>
-                <th>Owner</th>
-                <th>Capabilities</th>
-                <th>Allowed Actions</th>
-                <th>Score</th>
-                <th>Status</th>
-                <th>Controls</th>
-              </tr>
-            </thead>
-            <tbody id="agentsBody"></tbody>
-          </table>
-        </div>
-      </div>
-    </section>
-
-    <section class="section" id="timeline">
-      <div class="section-head">
-        <div>
-          <div class="section-kicker">Audit Stream</div>
-          <h2 class="section-title">Hash-chained event timeline</h2>
+          <div class="section-kicker">Protocol Flow</div>
+          <h2 class="section-title">One run, verified end to end</h2>
         </div>
       </div>
 
@@ -1125,29 +746,24 @@
             <span class="ide-dot dot-y"></span>
             <span class="ide-dot dot-g"></span>
           </div>
-          <span class="ide-file" id="logMeta">events.jsonl · verifying...</span>
-          <span class="ide-file" id="chainMeta">chain: off · Not verified</span>
-          <button class="mini-btn" id="copyLogBtn" type="button">Copy Log</button>
+          <span class="ide-file">hattrick/orchestrator.py</span>
+          <button class="mini-btn" id="copyCodeBtn" type="button">Copy</button>
         </div>
-        <div class="ide-body" id="eventsBody"></div>
-      </div>
-    </section>
+        <pre class="code-body" id="codeSnippet"><code><span class="tok-g"># 1. Initialize ten profiles from data/agents.json (all scores start at 0.0)</span>
+<span class="tok-v">from</span> <span class="tok-c">hattrick.orchestrator</span> <span class="tok-v">import</span> init_network, run_task
 
-    <section class="section" id="sepolia">
-      <div class="section-head">
-        <div>
-          <div class="section-kicker">Sepolia Testnet · Chain ID 11155111</div>
-          <h2 class="section-title">On-chain verification</h2>
-        </div>
-        <span class="status-pill" id="verifyPill">Not verified</span>
-      </div>
+runtime = init_network()  <span class="tok-g"># owners A-E; black-4 lacks 'review' permission</span>
 
-      <div class="glass-panel">
-        <div class="panel-bar">
-          <span class="ide-file" id="verifyDetail">Sepolia chain is off.</span>
-          <span class="ide-file" id="contractLinkWrap"></span>
-        </div>
-        <div class="ide-body" id="chainTxsBody"></div>
+<span class="tok-g"># 2. Run one task: planner-first bidding -> winner-only hat checks -> R1-R5 checker</span>
+result = run_task(runtime, mode=<span class="tok-e">"mock"</span>)
+
+<span class="tok-g"># 3. Inspect winners, bids, and Brier score updates (pass at p=0.9 -> +1.900)</span>
+<span class="tok-v">assert</span> result[<span class="tok-e">"selected_agents"</span>] == {
+    <span class="tok-e">"green_id"</span>: <span class="tok-e">"green-3"</span>,
+    <span class="tok-e">"white_id"</span>: <span class="tok-e">"white-3"</span>,
+    <span class="tok-e">"black_id"</span>: <span class="tok-e">"black-3"</span>,
+}
+<span class="tok-v">assert</span> runtime.event_log.verify().valid  <span class="tok-g"># SHA-256 chained audit log</span></code></pre>
       </div>
     </section>
   </main>
@@ -1158,35 +774,35 @@
         <div>
           <div class="footer-brand">HatTrick</div>
           <p class="footer-desc">
-            Local-only verifiable network for White, Green, and Black thinking-hat agents.
-            Built with Ed25519 signatures, LangChain agents, and a LangGraph StateGraph.
+            Verifiable multi-agent network built with Ed25519 envelopes, LangChain read-only
+            tools, LangGraph orchestration, and optional Sepolia hash verification.
           </p>
         </div>
         <div class="footer-col">
-          <h4>Network</h4>
+          <h4>Explore</h4>
           <ul>
-            <li>Ed25519 envelopes</li>
-            <li>Owner-signed profiles</li>
-            <li>Deterministic R1–R5 checker</li>
-            <li>SHA-256 chained log</li>
+            <li><a href="/">Landing Page</a></li>
+            <li><a href="/dashboard">Live Dashboard</a></li>
+            <li><a href="/dashboard#agents">Ten Agent Profiles</a></li>
+            <li><a href="/dashboard#bids">Bids &amp; Selection</a></li>
           </ul>
         </div>
         <div class="footer-col">
-          <h4>Controls</h4>
+          <h4>Security</h4>
           <ul>
-            <li>Pre/post-call gate</li>
-            <li>Stop agent or all</li>
-            <li>Human reinstatement</li>
-            <li>Localhost 127.0.0.1 only</li>
+            <li><a href="/dashboard#attacks">Impersonation Attack</a></li>
+            <li><a href="/dashboard#attacks">Fake Reviews Attack</a></li>
+            <li><a href="/dashboard#attacks">Bad Work Attack</a></li>
+            <li><a href="/dashboard#timeline">Audit Timeline</a></li>
           </ul>
         </div>
         <div class="footer-col">
-          <h4>Known Limits</h4>
+          <h4>Limits</h4>
           <ul>
-            <li>Single-process keys</li>
-            <li>Rule-checkable tasks only</li>
-            <li>Manual owner enrolment</li>
-            <li>No auth on localhost UI</li>
+            <li>Local demo keys</li>
+            <li>Rule-checkable tasks</li>
+            <li>Manual owner enrollment</li>
+            <li>Sepolia testnet only</li>
           </ul>
         </div>
       </div>
@@ -1204,44 +820,14 @@
     (function () {
       "use strict";
 
-      let latestEvents = [];
-      let isRunning = false;
-      let lastSignature = "";
-      let pollInFlight = false;
-      let pollTimer = null;
-      let failCount = 0;
-      let isSyncMode = false;
-      let stickyLastResult = null;
-
-      const agentsBody = document.getElementById("agentsBody");
-      const eventsBody = document.getElementById("eventsBody");
       const tickerTrack = document.getElementById("tickerTrack");
-      const noticeBox = document.getElementById("noticeBox");
-      const noticeText = document.getElementById("noticeText");
-      const runBadge = document.getElementById("runBadge");
-      const stoppedBanner = document.getElementById("stoppedBanner");
-      const logMeta = document.getElementById("logMeta");
-      const chainMeta = document.getElementById("chainMeta");
-      const verifyPill = document.getElementById("verifyPill");
-      const verifyDetail = document.getElementById("verifyDetail");
-      const contractLinkWrap = document.getElementById("contractLinkWrap");
-      const chainTxsBody = document.getElementById("chainTxsBody");
       const opStatus = document.getElementById("opStatus");
       const opStatusText = document.getElementById("opStatusText");
-      const reportPanel = document.getElementById("reportPanel");
-      const reportSummary = document.getElementById("reportSummary");
-      const reportSteps = document.getElementById("reportSteps");
-      const delayInput = document.getElementById("delayInput");
-
-      function setNotice(message, isError) {
-        noticeText.textContent = message;
-        noticeBox.classList.toggle("error", Boolean(isError));
-      }
+      const copyCodeBtn = document.getElementById("copyCodeBtn");
+      const codeSnippet = document.getElementById("codeSnippet");
 
       function clearNode(node) {
-        while (node.firstChild) {
-          node.removeChild(node.firstChild);
-        }
+        while (node.firstChild) node.removeChild(node.firstChild);
       }
 
       function makeEl(tag, className, text) {
@@ -1251,111 +837,7 @@
         return el;
       }
 
-      async function postJson(url) {
-        const res = await fetch(url, { method: "POST" });
-        let payload = {};
-        try {
-          payload = await res.json();
-        } catch (_) {
-          payload = {};
-        }
-        if (!res.ok) {
-          throw new Error(payload.error || payload.detail || ("HTTP " + res.status));
-        }
-        return payload;
-      }
-
-      function makeLink(url, label, className) {
-        if (!url || !String(url).startsWith("https://sepolia.etherscan.io/")) {
-          return makeEl("span", className || "", label);
-        }
-        const a = document.createElement("a");
-        a.href = url;
-        a.target = "_blank";
-        a.rel = "noopener noreferrer";
-        a.textContent = label;
-        if (className) a.className = className;
-        a.style.color = "#22d3ee";
-        a.style.textDecoration = "underline";
-        return a;
-      }
-
-      function renderChainPanel(state) {
-        const vstatus = String(state.verify_status || "Not verified");
-        verifyPill.textContent = vstatus;
-        verifyPill.className =
-          "status-pill " +
-          (vstatus === "Match"
-            ? "status-active"
-            : vstatus === "Mismatch"
-            ? "status-excluded"
-            : vstatus === "Pending"
-            ? "status-stopped"
-            : "");
-        verifyDetail.textContent = state.verify_detail || "Sepolia chain is off.";
-
-        clearNode(contractLinkWrap);
-        if (state.contract_url && state.contract_address) {
-          contractLinkWrap.appendChild(
-            makeLink(state.contract_url, "Contract " + state.contract_address.slice(0, 10) + "...", "ide-file")
-          );
-        } else {
-          contractLinkWrap.textContent = state.chain_mode === "sepolia" ? "contract: not deployed" : "chain: off";
-        }
-
-        clearNode(chainTxsBody);
-        const ownerEntries = Object.entries(state.owners_etherscan || {});
-        if (ownerEntries.length > 0) {
-          const ownerRow = makeEl("div", "ev-row");
-          ownerRow.appendChild(makeEl("span", "ev-seq", "OWN"));
-          ownerRow.appendChild(makeEl("span", "ev-info", "SEPOLIA"));
-          ownerRow.appendChild(makeEl("span", "ev-actor", "owners"));
-          const linksSpan = makeEl("span", "ev-reason");
-          linksSpan.style.gridColumn = "span 2";
-          ownerEntries.forEach(([oid, url], idx) => {
-            if (idx > 0) linksSpan.appendChild(document.createTextNode(" · "));
-            linksSpan.appendChild(makeLink(url, oid));
-          });
-          ownerRow.appendChild(linksSpan);
-          chainTxsBody.appendChild(ownerRow);
-        }
-
-        const txs = state.txs || [];
-        if (txs.length === 0) {
-          chainTxsBody.appendChild(
-            makeEl("div", "ev-reason", state.chain_mode === "sepolia" ? "No Sepolia transactions queued yet." : "Set HATTRICK_CHAIN=sepolia to commit run hashes and scores to Etherscan.")
-          );
-          return;
-        }
-        for (const tx of txs) {
-          const row = makeEl("div", "ev-row");
-          row.appendChild(makeEl("span", "ev-seq", tx.kind || "tx"));
-          const cls = tx.status === "confirmed" ? "ev-allow" : tx.status === "failed" ? "ev-deny" : "ev-info";
-          row.appendChild(makeEl("span", cls, String(tx.status || "pending").toUpperCase()));
-          row.appendChild(makeEl("span", "ev-actor", tx.label || ""));
-          if (tx.url && tx.tx_hash) {
-            row.appendChild(makeLink(tx.url, tx.tx_hash.slice(0, 14) + "...", "ev-action"));
-          } else {
-            row.appendChild(makeEl("span", "ev-action", "awaiting hash"));
-          }
-          row.appendChild(makeEl("span", "ev-reason", tx.error || (tx.status === "confirmed" ? "confirmed on Sepolia" : "queued")));
-          chainTxsBody.appendChild(row);
-        }
-      }
-
-      function renderTicker(state) {
-        const activeCount = state.agents.filter((a) => a.status === "active").length;
-        const vstatus = String(state.verify_status || "Not verified");
-        const pairs = [
-          ["Agents", String(state.agents.length), ""],
-          ["Active", String(activeCount), "accent-emerald"],
-          ["Events Verified", String(state.log_count), "accent-cyan"],
-          ["Hash Chain", state.log_valid ? "VALID" : "INVALID", state.log_valid ? "accent-emerald" : "accent-rose"],
-          ["Chain Mode", String(state.chain_mode || "off").toUpperCase(), String(state.chain_mode || "").startsWith("sepolia") ? "accent-violet" : ""],
-          ["Sepolia Verify", vstatus.toUpperCase(), vstatus === "Match" ? "accent-emerald" : vstatus === "Mismatch" ? "accent-rose" : vstatus === "Pending" ? "accent-cyan" : ""],
-          ["Run Status", state.running ? String(state.run_kind || "running").toUpperCase() : "IDLE", state.running ? "accent-violet" : ""],
-          ["Min Score Floor", String(state.min_score), "accent-violet"],
-        ];
+      function renderTicker(pairs) {
         clearNode(tickerTrack);
         for (let copy = 0; copy < 2; copy += 1) {
           for (const [label, value, accent] of pairs) {
@@ -1367,331 +849,54 @@
         }
       }
 
-      function renderReport(state) {
-        const last = state.last_result || (isSyncMode ? stickyLastResult : null);
-        if (last) {
-          stickyLastResult = last;
-        }
-        if (!last) {
-          reportPanel.classList.remove("visible");
-          return;
-        }
-        clearNode(reportSteps);
-        if (last.report) {
-          reportSummary.textContent = "Last attack (" + last.report.attack + "): " + last.report.summary;
-          for (const step of last.report.steps || []) {
-            reportSteps.appendChild(
-              makeEl("li", "", "[" + (step.allowed ? "ALLOW" : "DENY") + "] " + step.tried + " -> " + step.response)
-            );
-          }
-          reportPanel.classList.add("visible");
-          return;
-        }
-        if (last.kind === "run") {
-          if (last.aborted) {
-            reportSummary.textContent = "Last task aborted: " + (last.abort_reason || "unknown reason");
-          } else if (last.summary) {
-            const s = last.summary;
-            reportSummary.textContent =
-              "Last task " + s.task_id + ": " + s.rounds + " round(s), " +
-              (s.final_violations || []).length + " violation(s), " +
-              (s.receipts_issued || 0) + " receipt(s).";
-            for (const [aid, info] of Object.entries(s.results || {})) {
-              const sign = info.delta >= 0 ? "+" : "";
-              reportSteps.appendChild(
-                makeEl(
-                  "li",
-                  "",
-                  aid + ": outcome=" + info.outcome + " p=" + info.p + " delta=" + sign + info.delta + " score=" + info.score
-                )
-              );
-            }
-          }
-          reportPanel.classList.add("visible");
-        }
-      }
+      const fallbackPairs = [
+        ["Profiles", "10", ""],
+        ["Winners Per Run", "3", "accent-emerald"],
+        ["Tool Cap / Turn", "6", "accent-cyan"],
+        ["Hash Chain", "SHA-256", "accent-emerald"],
+        ["Score Floor", "-4", "accent-violet"],
+        ["Rules Checked", "R1–R5", "accent-cyan"],
+        ["Max Replacements", "2", "accent-violet"],
+        ["Sepolia Chain ID", "11155111", "accent-emerald"],
+      ];
+      renderTicker(fallbackPairs);
 
-      function renderAgents(state) {
-        clearNode(agentsBody);
-        for (const agent of state.agents) {
-          const tr = document.createElement("tr");
+      fetch("/state")
+        .then((res) => (res.ok ? res.json() : null))
+        .then((state) => {
+          if (!state || !Array.isArray(state.agents)) return;
+          const activeCount = state.agents.filter((a) => a.status === "active").length;
+          const vstatus = String(state.verify_status || "Not verified");
+          renderTicker([
+            ["Profiles", String(state.agents.length), ""],
+            ["Active", String(activeCount), "accent-emerald"],
+            ["Selected", String((state.selected_agents || []).length), "accent-violet"],
+            ["Events Verified", String(state.log_count || 0), "accent-cyan"],
+            ["Hash Chain", state.log_valid ? "VALID" : "INVALID", state.log_valid ? "accent-emerald" : "accent-rose"],
+            ["Chain Mode", String(state.chain_mode || "off").toUpperCase(), String(state.chain_mode || "").startsWith("sepolia") ? "accent-violet" : ""],
+            ["Sepolia Verify", vstatus.toUpperCase(), vstatus === "Match" ? "accent-emerald" : vstatus === "Mismatch" ? "accent-rose" : "accent-cyan"],
+            ["Min Score Floor", String(state.min_score), "accent-violet"],
+          ]);
+          const invalid = !state.log_valid || vstatus === "Mismatch";
+          opStatus.classList.toggle("invalid", invalid);
+          opStatusText.textContent = !state.log_valid
+            ? "Event Chain Compromised"
+            : vstatus === "Mismatch"
+            ? "Sepolia Verification Mismatch"
+            : "All Systems Operational";
+        })
+        .catch(() => {});
 
-          const idTd = document.createElement("td");
-          idTd.appendChild(makeEl("span", "agent-id", agent.id));
-          idTd.appendChild(makeEl("span", "agent-sub", agent.name));
-          tr.appendChild(idTd);
-
-          tr.appendChild(makeEl("td", "", agent.owner_id));
-
-          const capTd = document.createElement("td");
-          const capRow = makeEl("div", "chip-row");
-          if (agent.capabilities.length === 0) {
-            capRow.appendChild(makeEl("span", "chip", "none"));
-          } else {
-            for (const cap of agent.capabilities) {
-              capRow.appendChild(makeEl("span", "chip", cap));
-            }
-          }
-          capTd.appendChild(capRow);
-          tr.appendChild(capTd);
-
-          const actTd = document.createElement("td");
-          const actRow = makeEl("div", "chip-row");
-          if (agent.allowed_actions.length === 0) {
-            actRow.appendChild(makeEl("span", "chip", "none"));
-          } else {
-            for (const act of agent.allowed_actions) {
-              actRow.appendChild(makeEl("span", "chip", act));
-            }
-          }
-          actTd.appendChild(actRow);
-          tr.appendChild(actTd);
-
-          const scoreColor =
-            agent.score > 0 ? "accent-emerald" : agent.score < 0 ? "accent-rose" : "";
-          tr.appendChild(makeEl("td", "score-cell " + scoreColor, Number(agent.score).toFixed(3)));
-
-          const statusTd = document.createElement("td");
-          statusTd.appendChild(makeEl("span", "status-pill status-" + agent.status, agent.status));
-          tr.appendChild(statusTd);
-
-          const ctrlTd = document.createElement("td");
-          const btnWrap = makeEl("div", "row-btns");
-          const toggleBtn = makeEl(
-            "button",
-            "mini-btn" + (agent.stopped ? "" : " warn"),
-            agent.stopped ? "Resume" : "Stop"
-          );
-          toggleBtn.type = "button";
-          toggleBtn.addEventListener("click", async () => {
-            try {
-              const endpoint = agent.stopped ? "/resume/" : "/stop/";
-              await postJson(endpoint + encodeURIComponent(agent.id));
-              setNotice((agent.stopped ? "Resumed " : "Stopped ") + agent.id + ".", false);
-              await refresh();
-            } catch (err) {
-              setNotice("Error: " + err.message, true);
-            }
-          });
-          btnWrap.appendChild(toggleBtn);
-
-          if (agent.quarantined || agent.score < state.min_score) {
-            const reinBtn = makeEl("button", "mini-btn", "Reinstate");
-            reinBtn.type = "button";
-            reinBtn.addEventListener("click", async () => {
-              try {
-                await postJson("/reinstate/" + encodeURIComponent(agent.id));
-                setNotice("Reinstated " + agent.id + " (score reset to 0).", false);
-                await refresh();
-              } catch (err) {
-                setNotice("Error: " + err.message, true);
-              }
-            });
-            btnWrap.appendChild(reinBtn);
-          }
-
-          ctrlTd.appendChild(btnWrap);
-          tr.appendChild(ctrlTd);
-          agentsBody.appendChild(tr);
-        }
-
-        stoppedBanner.textContent =
-          "stopped: " + (state.stopped.length > 0 ? state.stopped.join(", ") : "none");
-      }
-
-      function renderEvents(data) {
-        latestEvents = data.events || [];
-        logMeta.textContent =
-          "events.jsonl · " +
-          data.count +
-          " event(s) · " +
-          (data.valid ? "chain valid" : "CHAIN INVALID: " + (data.error || "error"));
-
-        clearNode(eventsBody);
-        if (latestEvents.length === 0) {
-          eventsBody.appendChild(makeEl("div", "ev-reason", "No events recorded yet."));
-          return;
-        }
-        const ordered = latestEvents.slice().reverse();
-        for (const ev of ordered) {
-          const row = makeEl("div", "ev-row");
-          row.appendChild(makeEl("span", "ev-seq", "#" + ev.seq));
-          const decClass =
-            ev.decision === "allow" ? "ev-allow" : ev.decision === "deny" ? "ev-deny" : "ev-info";
-          row.appendChild(makeEl("span", decClass, String(ev.decision).toUpperCase()));
-          row.appendChild(makeEl("span", "ev-actor", ev.actor));
-          row.appendChild(makeEl("span", "ev-action", ev.action));
-          row.appendChild(makeEl("span", "ev-reason", ev.reason));
-          eventsBody.appendChild(row);
-        }
-      }
-
-      function updateRunButtons(running) {
-        isRunning = Boolean(running);
-        document.getElementById("navRunBtn").disabled = isRunning;
-        document.getElementById("heroRunBtn").disabled = isRunning;
-        for (const btn of document.querySelectorAll("[data-attack]")) {
-          btn.disabled = isRunning;
-        }
-      }
-
-      function applySnapshot(state, events) {
-        if (typeof state.sync_runs === "boolean") {
-          isSyncMode = state.sync_runs;
-          if (isSyncMode && pollTimer !== null) {
-            clearInterval(pollTimer);
-            pollTimer = null;
-          } else if (!isSyncMode && pollTimer === null) {
-            pollTimer = setInterval(refresh, 1000);
-          }
-        }
-
-        updateRunButtons(state.running);
-        runBadge.textContent = state.running
-          ? "RUNNING · " + String(state.run_kind || "").toUpperCase()
-          : "IDLE";
-
-        if (state.last_error) {
-          setNotice("Last run error: " + state.last_error, true);
-        }
-
-        const vstatus = String(state.verify_status || "Not verified");
-        opStatus.classList.toggle("invalid", !state.log_valid || vstatus === "Mismatch");
-        chainMeta.textContent = "chain: " + String(state.chain_mode || "off") + " · " + vstatus;
-        opStatusText.textContent = !state.log_valid
-          ? "Event Chain Compromised"
-          : vstatus === "Mismatch"
-          ? "Sepolia Verification Mismatch"
-          : state.running
-          ? "Run In Progress"
-          : "All Systems Operational";
-
-        const sig = JSON.stringify({
-          running: state.running,
-          run_kind: state.run_kind,
-          count: events.count,
-          valid: events.valid,
-          chain_mode: state.chain_mode,
-          verify_status: state.verify_status,
-          verify_detail: state.verify_detail,
-          tx_sig: (state.txs || []).map((t) => [t.label, t.status, t.tx_hash]),
-          stopped: state.stopped,
-          scores: state.agents.map((a) => [a.id, a.score, a.status]),
-          last: state.last_result ? state.finished_at : stickyLastResult ? "sticky" : null,
-        });
-        if (sig !== lastSignature) {
-          lastSignature = sig;
-          renderTicker(state);
-          renderAgents(state);
-          renderEvents(events);
-          renderChainPanel(state);
-          renderReport(state);
-        }
-      }
-
-      async function triggerRun() {
-        const delayVal = Number(delayInput.value);
-        const clamped = Number.isFinite(delayVal) ? Math.min(Math.max(delayVal, 0), 10) : 0.5;
+      copyCodeBtn.addEventListener("click", async () => {
         try {
-          const payload = await postJson("/run?delay=" + encodeURIComponent(String(clamped)));
-          if (payload.result) stickyLastResult = payload.result;
-          if (payload.state && payload.events) {
-            applySnapshot(payload.state, payload.events);
-            setNotice("Completed task run (serverless snapshot; live Sepolia stays read-only).", false);
-          } else {
-            setNotice("Started task run (delay=" + clamped + "s). Stop remains active.", false);
-            await refresh();
-          }
-        } catch (err) {
-          setNotice("Error starting run: " + err.message, true);
-        }
-      }
-
-      async function refresh() {
-        if (pollInFlight) return;
-        pollInFlight = true;
-        try {
-          const [stateRes, eventsRes] = await Promise.all([fetch("/state"), fetch("/events")]);
-          if (!stateRes.ok || !eventsRes.ok) {
-            throw new Error("API error while polling state/events");
-          }
-          const state = await stateRes.json();
-          const events = await eventsRes.json();
-          failCount = 0;
-          applySnapshot(state, events);
-          if (state.sync_runs) {
-            setNotice("Ready (serverless demo mode: click Run or any Attack; live Sepolia verification is read-only).", false);
-          }
-        } catch (err) {
-          failCount += 1;
-          if (failCount >= 2 || !lastSignature) {
-            setNotice("Polling failed: " + err.message, true);
-          }
-        } finally {
-          pollInFlight = false;
-        }
-      }
-
-      document.getElementById("navRunBtn").addEventListener("click", triggerRun);
-      document.getElementById("heroRunBtn").addEventListener("click", triggerRun);
-
-      async function stopAll() {
-        try {
-          await postJson("/stop/all");
-          setNotice("Stop flag set for all agents.", false);
-          await refresh();
-        } catch (err) {
-          setNotice("Error: " + err.message, true);
-        }
-      }
-
-      document.getElementById("heroStopAllBtn").addEventListener("click", stopAll);
-      document.getElementById("stopAllBtn").addEventListener("click", stopAll);
-
-      document.getElementById("resumeAllBtn").addEventListener("click", async () => {
-        try {
-          await postJson("/resume/all");
-          setNotice("Cleared stop flag for all agents.", false);
-          await refresh();
-        } catch (err) {
-          setNotice("Error: " + err.message, true);
-        }
-      });
-
-      for (const btn of document.querySelectorAll("[data-attack]")) {
-        btn.addEventListener("click", async () => {
-          const name = btn.getAttribute("data-attack");
-          try {
-            const payload = await postJson("/attack/" + encodeURIComponent(name));
-            if (payload.result) stickyLastResult = payload.result;
-            if (payload.state && payload.events) {
-              applySnapshot(payload.state, payload.events);
-              setNotice("Completed attack: " + name + " (from fresh state).", false);
-            } else {
-              setNotice("Started attack: " + name + " (from fresh state).", false);
-              await refresh();
-            }
-          } catch (err) {
-            setNotice("Error starting attack: " + err.message, true);
-          }
-        });
-      }
-
-      document.getElementById("copyLogBtn").addEventListener("click", async () => {
-        const text = latestEvents
-          .map((e) => "#" + e.seq + " [" + e.decision.toUpperCase() + "] " + e.actor + " " + e.action + " - " + e.reason)
-          .join("\n");
-        try {
-          await navigator.clipboard.writeText(text);
-          setNotice("Copied event log to clipboard.", false);
+          await navigator.clipboard.writeText(codeSnippet.textContent || "");
+          copyCodeBtn.textContent = "Copied";
+          setTimeout(() => { copyCodeBtn.textContent = "Copy"; }, 1400);
         } catch (_) {
-          setNotice("Clipboard permission unavailable in this browser.", true);
+          copyCodeBtn.textContent = "Unavailable";
         }
       });
-
-      refresh();
     })();
   </script>
 </body>
 </html>
-
