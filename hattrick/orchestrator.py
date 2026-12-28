@@ -1410,21 +1410,17 @@ def run_task(
     final_state = workflow.invoke(initial_state)
     if runtime.chain is not None:
         after_scores = runtime.ledger.local_scores()
-        deltas: dict[str, float] = {}
-        for aid in (final_state.get("white_id"), final_state.get("green_id"), final_state.get("black_id")):
-            if aid:
-                deltas[aid] = 0.0
         all_ids = set(before_scores) | set(after_scores)
+        # Commit every run, including aborted runs with no selected agents. A zero
+        # score delta still records the run hash on-chain for verification.
+        deltas: dict[str, float] = {}
         for aid in all_ids:
-            diff = round(after_scores.get(aid, 0.0) - before_scores.get(aid, 0.0), 6)
-            if diff != 0.0:
-                deltas[aid] = diff
-        if deltas:
-            runtime.chain.commit_run(
-                task_id=final_state["task_id"],
-                events_path=runtime.event_log.path,
-                deltas=deltas,
-                local_scores=after_scores,
-            )
+            deltas[aid] = round(after_scores.get(aid, 0.0) - before_scores.get(aid, 0.0), 6)
+        runtime.chain.commit_run(
+            task_id=final_state["task_id"],
+            events_path=runtime.event_log.path,
+            deltas=deltas,
+            local_scores=after_scores,
+        )
     return final_state
 

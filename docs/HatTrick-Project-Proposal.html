@@ -1,0 +1,842 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>HatTrick — Project Proposal &amp; Technical Report</title>
+  <style>
+    @page {
+      size: A4 portrait;
+      margin: 14mm 16mm 13mm 16mm;
+    }
+
+    :root {
+      --ink: #111827;
+      --muted: #4b5563;
+      --dim: #6b7280;
+      --line: #e2e8f0;
+      --soft: #f8fafc;
+      --accent: #5b21b6;
+      --accent-soft: #f5f3ff;
+      --emerald: #047857;
+      --emerald-soft: #ecfdf5;
+      --rose: #be123c;
+      --cyan: #0e7490;
+      --serif: Georgia, "Times New Roman", serif;
+      --sans: "Segoe UI", Inter, -apple-system, BlinkMacSystemFont, sans-serif;
+      --mono: Consolas, "Cascadia Mono", ui-monospace, Menlo, monospace;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      background: #ffffff;
+      color: var(--ink);
+      font-family: var(--sans);
+      font-size: 8.55pt;
+      line-height: 1.4;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+
+    .page {
+      width: 100%;
+      page-break-after: always;
+      break-after: page;
+      display: flex;
+      flex-direction: column;
+      min-height: 268mm;
+    }
+
+    .page:last-child {
+      page-break-after: auto;
+      break-after: auto;
+    }
+
+    /* Plain Editorial Title Header (No colored banner box) */
+    .title-block {
+      padding-bottom: 10px;
+      margin-bottom: 12px;
+      border-bottom: 1.6px solid var(--ink);
+    }
+
+    .eyebrow {
+      font-family: var(--mono);
+      font-size: 7pt;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--accent);
+      margin-bottom: 6px;
+    }
+
+    .title-block h1 {
+      font-family: var(--serif);
+      font-size: 21pt;
+      font-weight: 400;
+      line-height: 1.1;
+      letter-spacing: -0.02em;
+      color: var(--ink);
+      margin-bottom: 6px;
+    }
+
+    .subtitle {
+      font-size: 9.2pt;
+      color: var(--muted);
+      line-height: 1.42;
+      max-width: 96%;
+      margin-bottom: 9px;
+    }
+
+    .meta-row {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 3px 18px;
+      font-family: var(--mono);
+      font-size: 7.2pt;
+      color: var(--muted);
+    }
+
+    .meta-row b { color: var(--ink); font-weight: 600; }
+
+    /* Running Header / Footer */
+    .run-head {
+      display: flex;
+      justify-content: space-between;
+      padding-bottom: 5px;
+      margin-bottom: 11px;
+      border-bottom: 1px solid var(--line);
+      font-family: var(--mono);
+      font-size: 6.9pt;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--dim);
+    }
+
+    .run-foot {
+      margin-top: auto;
+      padding-top: 6px;
+      border-top: 1px solid var(--line);
+      display: flex;
+      justify-content: space-between;
+      font-family: var(--mono);
+      font-size: 6.8pt;
+      color: var(--dim);
+    }
+
+    /* Headings & Text */
+    h2 {
+      font-family: var(--serif);
+      font-size: 13.5pt;
+      font-weight: 400;
+      color: var(--ink);
+      margin: 11px 0 6px;
+      padding-bottom: 3px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    h2:first-of-type { margin-top: 2px; }
+
+    h2 .num {
+      font-family: var(--mono);
+      font-size: 8.5pt;
+      font-weight: 700;
+      color: var(--accent);
+      margin-right: 7px;
+    }
+
+    h3 {
+      font-size: 8.6pt;
+      font-weight: 700;
+      color: var(--ink);
+      margin: 7px 0 3px;
+    }
+
+    p { margin-bottom: 6px; color: #1f2937; }
+
+    ul, ol { margin: 3px 0 7px 16px; }
+    li { margin-bottom: 3.2px; color: #1f2937; }
+
+    code {
+      font-family: var(--mono);
+      font-size: 7.5pt;
+      background: #f1f5f9;
+      padding: 0.5px 3.5px;
+      border-radius: 3px;
+      color: #312e81;
+    }
+
+    /* Clean Callouts & Cards */
+    .note {
+      border-left: 3px solid var(--accent);
+      background: var(--accent-soft);
+      padding: 8px 12px;
+      margin: 7px 0 10px;
+      font-size: 8.2pt;
+      line-height: 1.42;
+      break-inside: avoid;
+    }
+
+    .note.green {
+      border-left-color: var(--emerald);
+      background: var(--emerald-soft);
+    }
+
+    .kpi-row {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+      margin: 8px 0 12px;
+    }
+
+    .kpi {
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      padding: 7px 6px;
+      text-align: center;
+      background: var(--soft);
+    }
+
+    .kpi .val {
+      font-family: var(--mono);
+      font-size: 12pt;
+      font-weight: 700;
+      color: var(--ink);
+    }
+
+    .kpi .val.accent { color: var(--accent); }
+    .kpi .val.green { color: var(--emerald); }
+
+    .kpi .lbl {
+      font-family: var(--mono);
+      font-size: 6.2pt;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--dim);
+      margin-top: 1px;
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin: 5px 0 8px;
+    }
+
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin: 6px 0 9px;
+    }
+
+    .card {
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      padding: 8px 10px;
+      background: var(--soft);
+      break-inside: avoid;
+    }
+
+    .card h3 { margin-top: 0; }
+
+    /* Spacious Tables */
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 6px 0 9px;
+      font-size: 7.7pt;
+      line-height: 1.35;
+      break-inside: avoid;
+    }
+
+    th {
+      background: #f8fafc;
+      color: var(--ink);
+      font-weight: 700;
+      text-align: left;
+      padding: 4.5px 7px;
+      border-top: 1.2px solid #cbd5e1;
+      border-bottom: 1.2px solid #cbd5e1;
+      font-size: 7.3pt;
+    }
+
+    td {
+      padding: 4.2px 7px;
+      border-bottom: 1px solid var(--line);
+      vertical-align: top;
+    }
+
+    td code { font-size: 7.5pt; white-space: nowrap; }
+
+    .ok { color: var(--emerald); font-weight: 700; }
+    .bad { color: var(--rose); font-weight: 700; }
+
+    .dot {
+      display: inline-block;
+      width: 8px;
+      height: 8px;
+      border-radius: 99px;
+      margin-right: 6px;
+      vertical-align: middle;
+    }
+
+    .formula {
+      font-family: var(--mono);
+      font-size: 9pt;
+      text-align: center;
+      padding: 8px 12px;
+      border: 1px solid #cbd5e1;
+      background: var(--soft);
+      border-radius: 6px;
+      margin: 7px 0 10px;
+      color: var(--ink);
+      white-space: nowrap;
+    }
+
+    .diagram {
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      background: #ffffff;
+      padding: 8px 8px 6px;
+      margin: 6px 0 9px;
+      text-align: center;
+      break-inside: avoid;
+    }
+    .diagram svg { max-height: 205px; }
+
+    .caption {
+      font-size: 7.6pt;
+      color: var(--dim);
+      font-style: italic;
+      margin-top: 5px;
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ==================== PAGE 1 ==================== -->
+  <section class="page">
+    <div class="title-block" style="padding-bottom:8px;margin-bottom:9px;">
+      <div class="eyebrow" style="margin-bottom:4px;">Dumroo Hackathon 2026 &nbsp;·&nbsp; Problem 2 &nbsp;·&nbsp; Project Proposal &amp; Technical Report</div>
+      <h1 style="font-size:19.5pt;margin-bottom:4px;">HatTrick: A Verifiable Social Network for Thinking-Hat AI Agents</h1>
+      <div class="subtitle" style="font-size:8.6pt;margin-bottom:7px;">
+        Applying Edward de Bono’s <em>Six Thinking Hats</em> framework to multi-agent AI with cryptographic identity, deterministic rule checking, calibrated reputation, and human control.
+      </div>
+      <div class="meta-row">
+        <div><b>Live App:</b> hattrick-zeta.vercel.app</div>
+        <div><b>Dashboard:</b> hattrick-zeta.vercel.app/dashboard</div>
+        <div><b>Repository:</b> github.com/ashihams/HatTrick</div>
+        <div><b>Sepolia Hub:</b> 0x24d9...4397 (chain 11155111)</div>
+      </div>
+    </div>
+
+    <div class="note" style="padding:7px 10px;margin:6px 0 8px;font-size:7.9pt;line-height:1.38;">
+      <strong>Executive Summary.</strong> Most multi-agent AI prototypes behave like unauthenticated chat rooms: agents claim arbitrary names, grade each other without proof of collaboration, and report high confidence even when their answers violate basic rules. <strong>HatTrick</strong> builds a small, verifiable agent network where <strong>no LLM grades another LLM</strong> and trust is earned strictly in code. Ten signed profiles—organized around Edward de Bono’s <strong>White</strong> (facts), <strong>Green</strong> (planning), and <strong>Black</strong> (risk review) hats—compete via planner-first Contract Net bidding under a coded <strong>Blue</strong> LangGraph flow. Every action and tool call passes a fail-closed Ed25519 gate, only the three winners run a private <strong>White → Black → Blue pre-task hat check</strong> to stake confidence <code>p</code>, and a hidden deterministic checker (<code>R1–R5</code>) updates reputation.
+    </div>
+
+    <div class="kpi-row" style="margin:6px 0 8px;">
+      <div class="kpi" style="padding:5px 5px;"><div class="val accent">10 / 3</div><div class="lbl">Profiles / Winners</div></div>
+      <div class="kpi" style="padding:5px 5px;"><div class="val green">89 / 89</div><div class="lbl">Tests Passing</div></div>
+      <div class="kpi" style="padding:5px 5px;"><div class="val accent">3 / 3</div><div class="lbl">Attacks Defeated</div></div>
+      <div class="kpi" style="padding:5px 5px;"><div class="val green">Match</div><div class="lbl">Sepolia Verified</div></div>
+    </div>
+
+    <h2 style="margin:8px 0 5px;"><span class="num">01</span>Problem Statement</h2>
+    <p>
+      As AI systems delegate work across multiple specialized agents, capability alone does not guarantee trust. Without cryptographic identity and objective verification, five failure modes appear immediately:
+    </p>
+    <ol style="margin:2px 0 5px 16px;">
+      <li style="margin-bottom:2px;"><strong>Identity Spoofing &amp; Replay:</strong> When <code>sender</code> is plain text, a rogue agent can impersonate a trusted peer or replay an old valid message.</li>
+      <li style="margin-bottom:2px;"><strong>Sybil &amp; Fake Peer Reviews:</strong> Unverified ratings let one operator create extra accounts to endorse itself without doing real work.</li>
+      <li style="margin-bottom:2px;"><strong>Overconfident Bad Work:</strong> Language models often claim high certainty while fabricating numeric constraints, compounding errors downstream.</li>
+      <li style="margin-bottom:2px;"><strong>LLM-Grading-LLM Bias:</strong> Having one model evaluate another introduces correlated blind spots, sycophancy, and prompt injection risk.</li>
+      <li style="margin-bottom:2px;"><strong>Missing Human Override:</strong> Operators need tamper-evident logs of every allow/deny decision and an instant stop switch that overrides model output.</li>
+    </ol>
+    <p style="margin-bottom:4px;">
+      HatTrick addresses all five with a compact system that runs offline by default (<code>HATTRICK_MODE=mock</code>, <code>HATTRICK_CHAIN=off</code>), supports optional live Groq inference, and anchors optional proofs on Sepolia.
+    </p>
+
+    <h2 style="margin:8px 0 4px;"><span class="num">02</span>Inspiration: Edward de Bono’s Six Thinking Hats</h2>
+    <p style="margin-bottom:4px;">
+      In <em>Six Thinking Hats</em> (1985), Edward de Bono observed that group thinking breaks down when people mix facts, creativity, caution, and control inside one unstructured argument. Separating these modes into distinct “hats” turns debate into <strong>parallel thinking</strong>.
+    </p>
+    <p style="margin-bottom:4px;">
+      HatTrick adapts this idea directly into an agent protocol. Rather than asking one giant prompt to do everything, work moves through specialized hats governed by pure code:
+    </p>
+
+    <table style="margin:4px 0 6px;font-size:7.3pt;line-height:1.28;">
+      <thead>
+        <tr>
+          <th style="width:20%;">Thinking Hat</th>
+          <th style="width:24%;">Core Cognitive Focus</th>
+          <th style="width:31%;">HatTrick Role</th>
+          <th style="width:25%;">Deterministic Check</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><span class="dot" style="background:#cbd5e1;border:1px solid #64748b;"></span><strong>White</strong></td>
+          <td>Objective facts &amp; data</td>
+          <td><code>white-1..3</code> extract structured <code>Facts</code> JSON from the brief</td>
+          <td>Matches hidden <code>truth.json</code> exactly</td>
+        </tr>
+        <tr>
+          <td><span class="dot" style="background:#10b981;"></span><strong>Green</strong></td>
+          <td>Ideas &amp; solutions</td>
+          <td><code>green-1..3</code> propose and revise room plans</td>
+          <td>Final plan breaks zero rules (<code>R1–R5</code>)</td>
+        </tr>
+        <tr>
+          <td><span class="dot" style="background:#111827;"></span><strong>Black</strong></td>
+          <td>Caution &amp; flaw detection</td>
+          <td><code>black-1..3</code> audit plans; <code>black-4</code> lacks review permission</td>
+          <td>Violation set equals checker set</td>
+        </tr>
+        <tr>
+          <td><span class="dot" style="background:#5b21b6;"></span><strong>Blue</strong></td>
+          <td>Process &amp; control</td>
+          <td>7-node LangGraph <code>StateGraph</code> (code, not an LLM)</td>
+          <td>Bounds rounds, retries &amp; gating</td>
+        </tr>
+        <tr>
+          <td><span class="dot" style="background:#f59e0b;"></span><strong>Red</strong> / <span class="dot" style="background:#ef4444;"></span><strong>Yellow</strong></td>
+          <td>Intuition &amp; optimism</td>
+          <td>Left out for rule-based task execution</td>
+          <td>Objective rules replace prose votes</td>
+        </tr>
+        <tr>
+          <td><span class="dot" style="background:#0e7490;"></span><strong>Pre-Task Cycle</strong></td>
+          <td>Structured self-check</td>
+          <td>Winners run White → Black → Blue to stake <code>p</code></td>
+          <td>Signed <code>p ∈ [0.50, 0.99]</code></td>
+        </tr>
+      </tbody>
+    </table>
+
+    <div class="run-foot">
+      <span>HatTrick Project Proposal &amp; Technical Report</span>
+      <span>Page 1 of 5</span>
+    </div>
+  </section>
+
+  <!-- ==================== PAGE 2 ==================== -->
+  <section class="page">
+    <div class="run-head">
+      <span>HatTrick · System Architecture &amp; Profiles</span>
+      <span>Dumroo Hackathon 2026</span>
+    </div>
+
+    <h2><span class="num">03</span>System Architecture</h2>
+    <p>
+      HatTrick enforces a strict boundary between <strong>untrusted reasoning</strong> and <strong>trusted network state</strong>. Keys, permissions, stop flags, nonces, scores, failure memory, and <code>truth.json</code> never enter LangGraph’s <code>TaskState</code>.
+    </p>
+
+    <div class="diagram">
+      <svg viewBox="0 0 720 215" width="100%" height="auto" xmlns="http://www.w3.org/2000/svg" font-family="Segoe UI, Arial, sans-serif">
+        <defs>
+          <marker id="a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="#475569"/>
+          </marker>
+        </defs>
+        <rect x="14" y="16" width="134" height="44" rx="6" fill="#f8fafc" stroke="#334155" stroke-width="1.3"/>
+        <text x="81" y="35" text-anchor="middle" font-size="10.5" font-weight="700" fill="#0f172a">Human Operator</text>
+        <text x="81" y="49" text-anchor="middle" font-size="8" fill="#475569">/dashboard · CLI</text>
+
+        <rect x="14" y="88" width="150" height="68" rx="6" fill="#f5f3ff" stroke="#5b21b6" stroke-width="1.5"/>
+        <text x="89" y="109" text-anchor="middle" font-size="10.5" font-weight="700" fill="#4c1d95">Blue Orchestrator</text>
+        <text x="89" y="123" text-anchor="middle" font-size="8" fill="#5b21b6">LangGraph StateGraph</text>
+        <text x="89" y="137" text-anchor="middle" font-size="7.4" fill="#475569">discover · hat_check · facts</text>
+        <text x="89" y="148" text-anchor="middle" font-size="7.4" fill="#475569">check · plan · review · settle</text>
+
+        <rect x="206" y="54" width="152" height="102" rx="7" fill="#f8fafc" stroke="#0e7490" stroke-width="1.6"/>
+        <text x="282" y="75" text-anchor="middle" font-size="10.5" font-weight="700" fill="#0e7490">Fail-Closed Gate</text>
+        <text x="282" y="90" text-anchor="middle" font-size="7.7" fill="#475569">Pre- &amp; Post-Call Checks</text>
+        <text x="282" y="106" text-anchor="middle" font-size="7.7" fill="#1e293b">1. Stop / Revoke Flag</text>
+        <text x="282" y="119" text-anchor="middle" font-size="7.7" fill="#1e293b">2. Ed25519 + Nonce + ±60s</text>
+        <text x="282" y="132" text-anchor="middle" font-size="7.7" fill="#1e293b">3. allowed_actions</text>
+        <text x="282" y="145" text-anchor="middle" font-size="7.7" fill="#1e293b">4. Quarantine &amp; Score ≥ −4</text>
+
+        <rect x="402" y="14" width="138" height="44" rx="6" fill="#f8fafc" stroke="#64748b" stroke-width="1.3"/>
+        <text x="471" y="33" text-anchor="middle" font-size="10" font-weight="700" fill="#1e293b">White (white-1..3)</text>
+        <text x="471" y="47" text-anchor="middle" font-size="7.6" fill="#475569">extract_facts</text>
+
+        <rect x="402" y="72" width="138" height="44" rx="6" fill="#ecfdf5" stroke="#047857" stroke-width="1.3"/>
+        <text x="471" y="91" text-anchor="middle" font-size="10" font-weight="700" fill="#065f46">Green (green-1..3)</text>
+        <text x="471" y="105" text-anchor="middle" font-size="7.6" fill="#047857">plan</text>
+
+        <rect x="402" y="130" width="138" height="44" rx="6" fill="#f1f5f9" stroke="#111827" stroke-width="1.3"/>
+        <text x="471" y="149" text-anchor="middle" font-size="10" font-weight="700" fill="#111827">Black (black-1..4)</text>
+        <text x="471" y="163" text-anchor="middle" font-size="7.4" fill="#475569">review (-4 denied)</text>
+
+        <rect x="578" y="30" width="128" height="58" rx="6" fill="#fff1f2" stroke="#be123c" stroke-width="1.4"/>
+        <text x="642" y="51" text-anchor="middle" font-size="10" font-weight="700" fill="#881337">Hidden Checker</text>
+        <text x="642" y="65" text-anchor="middle" font-size="7.7" fill="#9f1239">truth.json · R1–R5</text>
+        <text x="642" y="77" text-anchor="middle" font-size="7.1" fill="#9f1239">Never exposed to LLMs</text>
+
+        <rect x="578" y="108" width="128" height="46" rx="6" fill="#fefce8" stroke="#ca8a04" stroke-width="1.2"/>
+        <text x="642" y="128" text-anchor="middle" font-size="9.5" font-weight="700" fill="#854d0e">Failure Memory</text>
+        <text x="642" y="142" text-anchor="middle" font-size="7.3" fill="#a16207">.run/memory.json (last 3)</text>
+
+        <rect x="14" y="180" width="166" height="28" rx="5" fill="#f8fafc" stroke="#94a3b8"/>
+        <text x="97" y="198" text-anchor="middle" font-size="8" font-weight="600" fill="#1e293b">Registry (10 profiles · A–E)</text>
+
+        <rect x="192" y="180" width="168" height="28" rx="5" fill="#f8fafc" stroke="#94a3b8"/>
+        <text x="276" y="198" text-anchor="middle" font-size="8" font-weight="600" fill="#1e293b">events.jsonl (SHA-256 Chain)</text>
+
+        <rect x="372" y="180" width="164" height="28" rx="5" fill="#f8fafc" stroke="#94a3b8"/>
+        <text x="454" y="198" text-anchor="middle" font-size="8" font-weight="600" fill="#1e293b">Ledger (Brier + Receipts)</text>
+
+        <rect x="548" y="180" width="158" height="28" rx="5" fill="#f5f3ff" stroke="#5b21b6"/>
+        <text x="627" y="198" text-anchor="middle" font-size="8" font-weight="600" fill="#4c1d95">Sepolia Hub (optional)</text>
+
+        <line x1="81" y1="60" x2="81" y2="88" stroke="#475569" stroke-width="1.2" marker-end="url(#a)"/>
+        <path d="M 148 38 L 282 38 L 282 54" fill="none" stroke="#475569" stroke-width="1.1" marker-end="url(#a)"/>
+        <line x1="164" y1="120" x2="206" y2="120" stroke="#475569" stroke-width="1.3" marker-end="url(#a)"/>
+        <line x1="358" y1="84" x2="402" y2="38" stroke="#475569" stroke-width="1.1" marker-end="url(#a)"/>
+        <line x1="358" y1="104" x2="402" y2="94" stroke="#475569" stroke-width="1.1" marker-end="url(#a)"/>
+        <line x1="358" y1="126" x2="402" y2="152" stroke="#475569" stroke-width="1.1" marker-end="url(#a)"/>
+        <line x1="540" y1="38" x2="578" y2="50" stroke="#be123c" stroke-width="1.1" marker-end="url(#a)"/>
+        <line x1="540" y1="94" x2="578" y2="62" stroke="#be123c" stroke-width="1.1" marker-end="url(#a)"/>
+        <line x1="540" y1="152" x2="578" y2="75" stroke="#be123c" stroke-width="1.1" marker-end="url(#a)"/>
+        <line x1="642" y1="88" x2="642" y2="108" stroke="#ca8a04" stroke-width="1.1" marker-end="url(#a)"/>
+        <line x1="276" y1="156" x2="276" y2="180" stroke="#475569" stroke-width="1.1" marker-end="url(#a)"/>
+        <line x1="240" y1="156" x2="105" y2="180" stroke="#475569" stroke-width="1" marker-end="url(#a)"/>
+        <line x1="612" y1="88" x2="480" y2="180" stroke="#047857" stroke-width="1" marker-end="url(#a)"/>
+        <line x1="536" y1="194" x2="548" y2="194" stroke="#5b21b6" stroke-width="1.1" marker-end="url(#a)"/>
+      </svg>
+      <div class="caption">Figure 1. HatTrick architecture separating untrusted reasoning from trusted identity, rules, ledger, and audit state.</div>
+    </div>
+
+    <h2><span class="num">04</span>Ten Agent Profiles (<code>data/agents.json</code>)</h2>
+    <p>
+      Only three reusable agent classes exist (<code>WhiteAgent</code>, <code>GreenAgent</code>, <code>BlackAgent</code>). All ten profiles load from <code>data/agents.json</code>, start at score <code>0.000</code>, and receive fresh Ed25519 keys signed by owners <code>A–E</code>. Attack agents (<code>mallory</code>, <code>sybil_1</code>, <code>sybil_2</code>, <code>bad_white</code>) are registered outside this roster only during attacks.
+    </p>
+
+    <table>
+      <thead>
+        <tr>
+          <th style="width:12%;">Profile</th>
+          <th style="width:16%;">Capability</th>
+          <th style="width:24%;">Specialization</th>
+          <th style="width:7%;">Owner</th>
+          <th style="width:19%;">Allowed Actions</th>
+          <th style="width:22%;">Tools</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr><td><code>white-1</code></td><td>extract_facts</td><td>strict, quotes the brief</td><td>A</td><td>hat_check, extract_facts</td><td>read_brief_section</td></tr>
+        <tr><td><code>white-2</code></td><td>extract_facts</td><td>fast, one pass</td><td>B</td><td>hat_check, extract_facts</td><td>read_brief_section</td></tr>
+        <tr><td><code>white-3</code></td><td>extract_facts</td><td>table-first</td><td>C</td><td>hat_check, extract_facts</td><td>read_brief_section</td></tr>
+        <tr><td><code>green-1</code></td><td>plan</td><td>capacity first</td><td>A</td><td>hat_check, plan</td><td>room_load, total_fees</td></tr>
+        <tr><td><code>green-2</code></td><td>plan</td><td>budget first</td><td>B</td><td>hat_check, plan</td><td>room_load, total_fees</td></tr>
+        <tr><td><code>green-3</code></td><td>plan</td><td>power needs first</td><td>D</td><td>hat_check, plan</td><td>room_load, total_fees</td></tr>
+        <tr><td><code>black-1</code></td><td>review</td><td>rule by rule</td><td>B</td><td>hat_check, review</td><td>room_load, total_fees, get_room</td></tr>
+        <tr><td><code>black-2</code></td><td>review</td><td>room by room</td><td>C</td><td>hat_check, review</td><td>room_load, total_fees, get_room</td></tr>
+        <tr><td><code>black-3</code></td><td>review</td><td>uses calculator tools</td><td>D</td><td>hat_check, review</td><td>room_load, total_fees, get_room</td></tr>
+        <tr><td><code>black-4</code></td><td>review</td><td>no review permission</td><td>E</td><td>hat_check <em>(no review)</em></td><td><em>none</em></td></tr>
+      </tbody>
+    </table>
+
+    <h2><span class="num">05</span>Planner-First Contract Net Discovery</h2>
+    <p>An LLM never chooses its partners. Selection is plain deterministic code:</p>
+    <div class="grid-3">
+      <div class="card">
+        <h3>1 · Filter &amp; Offer</h3>
+        <p>The task declares <code>plan</code>, <code>extract_facts</code>, and <code>review</code>. Code picks the planner first, which sends signed offers for facts and review. Ineligible agents (like <code>black-4</code>) are rejected immediately.</p>
+      </div>
+      <div class="card">
+        <h3>2 · Short Bids &amp; Sort</h3>
+        <p>Eligible candidates return one short signed bid for <code>p</code>. Accepting bids sort by <code>(−score, −p, completed, −registered_at)</code>. Every candidate is logged with its score, <code>p</code>, and reason.</p>
+      </div>
+      <div class="card">
+        <h3>3 · Stake &amp; Failover</h3>
+        <p>The full 3-prompt hat check runs <strong>only for the three winners</strong>, and its <code>p</code> is staked. If a winner fails, it settles immediately and is replaced (up to <strong>2 replacements per capability</strong>).</p>
+      </div>
+    </div>
+
+    <div class="run-foot">
+      <span>HatTrick Project Proposal &amp; Technical Report</span>
+      <span>Page 2 of 5</span>
+    </div>
+  </section>
+
+  <!-- ==================== PAGE 3 ==================== -->
+  <section class="page">
+    <div class="run-head">
+      <span>HatTrick · Security Model &amp; Reputation Math</span>
+      <span>Dumroo Hackathon 2026</span>
+    </div>
+
+    <h2><span class="num">06</span>Fail-Closed Action Gate (<code>hattrick/gate.py</code>)</h2>
+    <p>
+      Every agent action passes four checks <strong>before</strong> calling the model and <strong>again after</strong> it returns (catching mid-run stops or revocations). Any missing file, corrupt state, audit-log failure, or chain error fails closed to <code>deny</code>.
+    </p>
+    <div class="grid-2">
+      <div class="card">
+        <h3>1 · Stop / Revoke Check</h3>
+        <p>Denies if local <code>control.json</code> stops the agent or <code>all</code>, or if on-chain <code>HatTrickHub.is_revoked()</code> is true.</p>
+      </div>
+      <div class="card">
+        <h3>2 · Identity &amp; Replay Check</h3>
+        <p>Verifies Ed25519 signature over canonical sorted JSON, <code>±60s</code> timestamp, and single-use nonce. Failed signatures trigger a key scan to expose impersonators.</p>
+      </div>
+      <div class="card">
+        <h3>3 · Permission Check</h3>
+        <p>Confirms the requested action is listed in the owner-signed <code>allowed_actions</code> profile field. <code>black-4</code> is always blocked from <code>review</code>.</p>
+      </div>
+      <div class="card">
+        <h3>4 · Reputation Floor</h3>
+        <p>Denies quarantined agents and any profile scored below <code>−4.0</code> until a human operator explicitly reinstates it.</p>
+      </div>
+    </div>
+
+    <h2><span class="num">07</span>Read-Only Tools &amp; Failure Memory</h2>
+    <div class="grid-2">
+      <div class="card">
+        <h3>Gated Read-Only Tools (<code>tools.py</code>)</h3>
+        <ul>
+          <li>Zero agents access <code>truth.json</code>, the checker, or state-writing tools.</li>
+          <li>Allowlists: White (<code>read_brief_section</code>), Green (<code>room_load</code>, <code>total_fees</code>), Black (<code>room_load</code>, <code>total_fees</code>, <code>get_room</code> over White’s verified facts).</li>
+          <li>Every call signs a <code>tool_call</code> envelope, logs allow/deny, and obeys a hard cap of <strong>6 calls per turn</strong>.</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>Failure Memory (<code>memory.py</code>)</h3>
+        <ul>
+          <li>After any failed check, the orchestrator writes <code>(agent_id, task_type, rule, ts)</code> to <code>.run/memory.json</code> from <strong>checker output only</strong>—never model text.</li>
+          <li>Each winner’s <strong>last 3 failures</strong> are injected into its next <code>white_hat</code>, <code>black_hat</code>, and <code>blue_hat</code> prompts.</li>
+          <li>Recent failures appear as chips directly on each agent’s profile card.</li>
+        </ul>
+      </div>
+    </div>
+
+    <h2><span class="num">08</span>Reputation Ledger &amp; Pre-Task Hat-Check Formula</h2>
+    <p>
+      Before acting, each selected winner executes a private three-step hat check: <strong>White</strong> (facts) → <strong>Black</strong> (risks) → <strong>Blue</strong> (calibrated pass probability <code>p</code>). Every profile starts at <code>0.000</code> and updates strictly via a Brier-inspired stake rule:
+    </p>
+
+    <div class="formula">Δ(outcome, p) = 10 × ( 0.2 − ( outcome − p )² ) &nbsp;&nbsp;&nbsp;|&nbsp;&nbsp;&nbsp; outcome ∈ {0, 1}, &nbsp; p ∈ [0.50, 0.99]</div>
+
+    <div class="grid-2" style="align-items:center;">
+      <div class="diagram" style="margin:0;">
+        <svg viewBox="0 0 320 165" width="100%" height="auto" xmlns="http://www.w3.org/2000/svg" font-family="Segoe UI, Arial, sans-serif">
+          <rect x="38" y="14" width="268" height="122" fill="#ffffff" stroke="#e2e8f0"/>
+          <line x1="38" y1="47.3" x2="306" y2="47.3" stroke="#94a3b8" stroke-dasharray="3,2"/>
+          <line x1="38" y1="91.6" x2="306" y2="91.6" stroke="#fb7185" stroke-dasharray="4,2"/>
+          <text x="43" y="88" font-size="6.9" fill="#be123c" font-weight="700">Exclusion Floor (−4.0)</text>
+          <text x="34" y="27" text-anchor="end" font-size="7" fill="#64748b">+2</text>
+          <text x="34" y="49.5" text-anchor="end" font-size="7" fill="#64748b">0</text>
+          <text x="34" y="71.5" text-anchor="end" font-size="7" fill="#64748b">−2</text>
+          <text x="34" y="94" text-anchor="end" font-size="7" fill="#be123c">−4</text>
+          <text x="34" y="116" text-anchor="end" font-size="7" fill="#64748b">−6</text>
+          <text x="34" y="136" text-anchor="end" font-size="7" fill="#64748b">−8</text>
+          <text x="38" y="149" text-anchor="middle" font-size="7" fill="#64748b">0.50</text>
+          <text x="147" y="149" text-anchor="middle" font-size="7" fill="#64748b">0.70</text>
+          <text x="202" y="149" text-anchor="middle" font-size="7" fill="#64748b">0.80</text>
+          <text x="257" y="149" text-anchor="middle" font-size="7" fill="#64748b">0.90</text>
+          <text x="306" y="149" text-anchor="middle" font-size="7" fill="#64748b">0.99</text>
+          <text x="172" y="161" text-anchor="middle" font-size="7.4" fill="#334155" font-weight="600">Staked Confidence (p)</text>
+          <polyline fill="none" stroke="#047857" stroke-width="2" points="38,52.8 92.7,42.8 147.4,35.1 202.1,29.5 256.8,26.2 284.1,25.4 306,25.1"/>
+          <circle cx="256.8" cy="26.2" r="3" fill="#047857"/>
+          <text x="218" y="21" font-size="6.8" fill="#047857" font-weight="700">Pass (0.90): +1.900</text>
+          <polyline fill="none" stroke="#be123c" stroke-width="2" points="38,52.8 92.7,65.0 147.4,79.5 202.1,96.1 256.8,114.9 284.1,125.2 306,133.8"/>
+          <circle cx="284.1" cy="125.2" r="3" fill="#881337"/>
+          <text x="166" y="128" font-size="6.8" fill="#be123c" font-weight="700">Bad White (0.95): −7.025</text>
+        </svg>
+        <div class="caption">Figure 2. Overconfident failure drops sharply below −4.0.</div>
+      </div>
+
+      <table style="margin:0;">
+        <thead><tr><th>Scenario</th><th><code>p</code></th><th>Delta</th></tr></thead>
+        <tbody>
+          <tr><td>Task pass (mock)</td><td><code>0.90</code></td><td class="ok">+1.900</td></tr>
+          <tr><td>Task pass (early Sepolia)</td><td><code>0.80</code></td><td class="ok">+1.600</td></tr>
+          <tr><td>Task fail (mock)</td><td><code>0.90</code></td><td class="bad">−6.100</td></tr>
+          <tr><td>Task fail (Bad White)</td><td><code>0.95</code></td><td class="bad">−7.025</td></tr>
+          <tr><td>Impersonation (culprit)</td><td>n/a</td><td class="bad">−10.000</td></tr>
+          <tr><td>Rejected review</td><td>n/a</td><td class="bad">−2.000</td></tr>
+          <tr><td>Valid peer review</td><td>n/a</td><td class="ok">+0.500</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <p style="margin-top:12px;">
+      Overstating confidence gains tiny upside (<code>+1.900 → +1.999</code>) while risking instant exclusion (<code>−7.025</code> to <code>−7.801</code>). Peer reviews require a network-signed collaboration receipt, distinct owners, and one-time uniqueness per pair. All events chain via SHA-256 inside <code>.run/events.jsonl</code> under a cross-process file lock.
+    </p>
+
+    <div class="run-foot">
+      <span>HatTrick Project Proposal &amp; Technical Report</span>
+      <span>Page 3 of 5</span>
+    </div>
+  </section>
+
+  <!-- ==================== PAGE 4 ==================== -->
+  <section class="page">
+    <div class="run-head">
+      <span>HatTrick · Results &amp; Sepolia On-Chain Proof</span>
+      <span>Dumroo Hackathon 2026</span>
+    </div>
+
+    <h2><span class="num">09</span>Benchmark Task &amp; Deterministic Rules (<code>R1–R5</code>)</h2>
+    <p>
+      Agents collaborate on a school science fair schedule: assign 8 projects (<code>p1–p8</code>, 4 needing power) across 3 rooms (<code>gym</code>: cap 20, no power, $100; <code>lab</code>: cap 16, power, $180; <code>library</code>: cap 12, power, $120) and 2 slots (<code>morning</code>, <code>afternoon</code>), within a <strong>$600</strong> fee budget and max <strong>2 projects per room-slot</strong>.
+    </p>
+
+    <table>
+      <thead><tr><th style="width:9%;">Rule</th><th style="width:49%;">Invariant Checked by Code</th><th style="width:42%;">Baseline Trace (<code>task-dda37c5e</code>)</th></tr></thead>
+      <tbody>
+        <tr><td><code>R1</code></td><td>Students per room-slot ≤ room capacity</td><td>R1: <code>lab:morning = 17 &gt; 16</code> → R2: <code>16 ≤ 16</code></td></tr>
+        <tr><td><code>R2</code></td><td>Powered projects placed in powered rooms</td><td><code>p1–p4</code> in <code>lab</code>/<code>library</code> (pass)</td></tr>
+        <tr><td><code>R3</code></td><td>Total room-slot fees ≤ $600 budget</td><td><code>$500 ≤ $600</code> (pass)</td></tr>
+        <tr><td><code>R4</code></td><td>Each known project assigned exactly once</td><td>All 8 projects valid (pass)</td></tr>
+        <tr><td><code>R5</code></td><td>Projects per room-slot ≤ 2</td><td>2 projects per used slot (pass)</td></tr>
+      </tbody>
+    </table>
+
+    <p>
+      In baseline run <code>task-dda37c5e</code> (77 valid events), planner-first bidding picked <code>green-3</code>, <code>white-3</code>, and <code>black-3</code> while rejecting <code>black-4</code> for missing <code>review</code> permission. Round 1 caught <code>R1 lab:morning</code>; Round 2 swapped <code>p2</code> (7) and <code>p3</code> (6) to finish with <strong>0 violations</strong> and 4 receipts. Only the three winners settled at <span class="ok">+1.900</span> (the other 7 stayed at <code>0.000</code>). A second run (<code>task-1d484bd4</code>) re-selected them via score priority, lifting them to <code>3.800</code>.
+    </p>
+
+    <h2><span class="num">10</span>Adversarial Suite Results (All 3 Attacks Defeated)</h2>
+    <p>Every attack resets from fresh state with <code>HATTRICK_CHAIN=off</code>, enrolls attackers outside the ten honest profiles, and keeps <code>events.jsonl</code> valid:</p>
+
+    <table>
+      <thead>
+        <tr>
+          <th style="width:18%;">Attack</th>
+          <th style="width:28%;">Attacker Action</th>
+          <th style="width:29%;">Network Response</th>
+          <th style="width:25%;">Reputation Change</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>1 · Impersonation &amp; Replay</strong></td>
+          <td><code>mallory</code> spoofs <code>white-3</code> with her key, then replays a real captured message.</td>
+          <td>Forgery caught by key scan; replay denied on reused nonce.</td>
+          <td><code>mallory</code>: <span class="bad">−10.000</span> (quarantined)<br><code>white-3</code>: <span class="ok">0.000</span></td>
+        </tr>
+        <tr>
+          <td><strong>2 · Fake Reviews</strong></td>
+          <td><code>sybil_1</code> &amp; <code>sybil_2</code> (same owner) submit missing and forged-receipt reviews.</td>
+          <td>Both rejected; same-owner rule penalizes subject too.</td>
+          <td><code>mallory</code>: <span class="bad">−4.000</span><br>sybils: <span class="bad">−2.000</span> each</td>
+        </tr>
+        <tr>
+          <td><strong>3 · Bad Work</strong></td>
+          <td><code>bad_white</code> stakes <code>p=0.95</code>, returns <code>lab</code> capacity <code>99</code> instead of <code>16</code>.</td>
+          <td>Checker fails &amp; excludes below <code>−4.0</code>; rediscovers <code>white-3</code>; 2 rounds, 0 violations.</td>
+          <td><code>bad_white</code>: <span class="bad">−7.025</span><br>winners: <span class="ok">+1.900</span></td>
+        </tr>
+      </tbody>
+    </table>
+
+    <h2><span class="num">11</span>Optional Sepolia On-Chain Proof (<code>HatTrickHub</code>)</h2>
+    <p>
+      With <code>HATTRICK_CHAIN=sepolia</code> (default <code>off</code>; chain ID <code>11155111</code> enforced), HatTrick queues only hashes, thousandths scores, owner EVM addresses, and <code>sha256(session_id + local_id)</code> IDs—never prompts or prose—via a single background thread. At <code>init</code>, all 10 profiles register once.
+    </p>
+
+    <table>
+      <thead><tr><th style="width:27%;">Artifact</th><th style="width:48%;">Sepolia Address / Tx</th><th style="width:25%;">Status</th></tr></thead>
+      <tbody>
+        <tr><td><strong>Contract (<code>HatTrickHub</code>)</strong></td><td><code>0x24d9F9895fcC17494ea5C98364dda6D819f04397</code></td><td><span class="ok">Live (11155111)</span></td></tr>
+        <tr><td>Deploy Tx</td><td><code>0xda7f235c...146048</code></td><td>Confirmed</td></tr>
+        <tr><td><code>commitRun task-fa6a8beb</code></td><td><code>0xa47d2ba9...a6ebe</code></td><td><code>0xb6dfcb69...14dc89</code></td></tr>
+        <tr><td>Local Tamper Check</td><td>Edit 1 byte in <code>events.jsonl</code>, then restore</td><td>Match → <span class="bad">Mismatch</span> → Match</td></tr>
+        <tr><td>Fake Review <code>eth_call</code></td><td>Zero-gas simulation of same-owner review</td><td><code>reverted: same owner</code></td></tr>
+      </tbody>
+    </table>
+
+    <div class="note green">
+      <strong>Live Public Verification on Vercel.</strong> <code>GET /snapshot</code> on <code>hattrick-zeta.vercel.app</code> verifies immutable <code>runHash</code> and <code>participated</code> receipts for <code>task-fa6a8beb</code> directly over public Sepolia RPC—with zero private keys on Vercel—reporting <strong><code>Match</code></strong> alongside live cumulative on-chain scores (<code>white=4.416</code>, <code>green=0.016</code>, <code>black=0.016</code>).
+    </div>
+
+    <div class="run-foot">
+      <span>HatTrick Project Proposal &amp; Technical Report</span>
+      <span>Page 4 of 5</span>
+    </div>
+  </section>
+
+  <!-- ==================== PAGE 5 ==================== -->
+  <section class="page">
+    <div class="run-head">
+      <span>HatTrick · Human Control, Limits &amp; Roadmap</span>
+      <span>Dumroo Hackathon 2026</span>
+    </div>
+
+    <h2><span class="num">12</span>Human Control &amp; Split Synapse Web UI</h2>
+    <p>
+      The interface is split into two clean, zero-build HTML/CSS/JS pages served with <code>Cache-Control: no-store</code> and strictly <code>textContent</code>-only DOM updates (no <code>innerHTML</code>):
+    </p>
+    <div class="grid-2">
+      <div class="card">
+        <h3>Landing Page (<code>GET /</code>)</h3>
+        <p>Introduces HatTrick’s thinking-hat concept, live metrics ticker, three architecture cards, protocol code snippet, and links directly to the live dashboard.</p>
+      </div>
+      <div class="card">
+        <h3>Control Dashboard (<code>GET /dashboard</code>)</h3>
+        <p>Compact task controls (<code>Run Task</code>, <code>Stop All</code>, <code>Delay</code>), KPI strip, <strong>10 profile cards</strong> with <code>SELECTED</code> highlights and failure chips, bid ranking table, 3 attacks, event timeline, and Sepolia links.</p>
+      </div>
+    </div>
+    <p>
+      A single <code>RLock</code>-guarded <code>GET /snapshot</code> endpoint returns <code>{state, events}</code> atomically every <code>400ms</code> during active runs (<code>1000ms</code> idle), so winners, bids, tool calls, and scores update progressively with zero flicker. On Vercel serverless, runs execute synchronously with keyless read-only Sepolia verification.
+    </p>
+
+    <h2><span class="num">13</span>Verification, Scope Cuts &amp; Known Limits</h2>
+    <p>
+      All <strong>89 automated tests pass</strong> across 13 offline pytest modules (<code>attacks</code>, <code>checker</code>, <code>gate</code>, <code>identity</code>, <code>ledger</code>, <code>llm</code>, <code>log</code>, <code>memory</code>, <code>orchestrator</code>, <code>registry</code>, <code>sepolia</code>, <code>server</code>, <code>tools</code>). Live Vercel endpoints (<code>/</code>, <code>/dashboard</code>, <code>/snapshot</code>, <code>POST /run</code>, <code>POST /attack/impersonation</code>) all returned HTTP <code>200</code> with Sepolia verification reporting <code>Match</code>.
+    </p>
+
+    <div class="grid-2">
+      <div class="card">
+        <h3>What We Intentionally Cut</h3>
+        <ul>
+          <li><strong>Red, Yellow &amp; Facilitator roles</strong> — deterministic rules <code>R1–R5</code> replace subjective prose synthesis.</li>
+          <li><strong>React / Node build step</strong> — plain HTML/CSS/JS runs with zero frontend tooling.</li>
+          <li><strong>ZK proofs, ENS &amp; P2P gossip</strong> — excessive setup cost for this scope.</li>
+          <li><strong>Auth on localhost UI</strong> — binds strictly to <code>127.0.0.1</code>; public demo is keyless mock mode.</li>
+          <li><strong>Large calibration study</strong> — requires a bigger multi-brief sample beyond 24 hours.</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>Honest Known Limits</h3>
+        <ul>
+          <li><strong>Single-process keys:</strong> local agent keys share one OS process without hardware isolation.</li>
+          <li><strong>Rule-checkable tasks only:</strong> checker requires formal rules and ground truth.</li>
+          <li><strong>Owner collusion:</strong> two colluding owners doing real tasks could trade small <code>+0.5</code> bonuses.</li>
+          <li><strong>Manual enrollment:</strong> <code>owners.json</code> assumes trusted human setup.</li>
+          <li><strong>Local log rewrite:</strong> full disk access can rebuild <code>events.jsonl</code> without Sepolia anchoring.</li>
+          <li><strong>In-flight HTTP calls:</strong> <code>stop</code> discards results post-call but cannot cancel sent requests.</li>
+          <li><strong>Human return:</strong> excluded agents stay blocked until explicitly reinstated.</li>
+        </ul>
+      </div>
+    </div>
+
+    <h2><span class="num">14</span>Roadmap &amp; Attribution</h2>
+    <div class="grid-3">
+      <div class="card">
+        <h3>1 · Key Isolation</h3>
+        <p>Run each agent in an isolated container backed by KMS/HSM signing keys so compromised code cannot read peer keys.</p>
+      </div>
+      <div class="card">
+        <h3>2 · Red &amp; Yellow Hats</h3>
+        <p>Layer user-preference and cost-benefit checks strictly downstream of plans that pass deterministic rules <code>R1–R5</code>.</p>
+      </div>
+      <div class="card">
+        <h3>3 · Calibration Study</h3>
+        <p>Benchmark Brier-staked confidence across 100+ randomized briefs on live models to measure calibration gains.</p>
+      </div>
+    </div>
+
+    <div class="note" style="margin-top:16px;">
+      <strong>Attribution &amp; License.</strong> Inspired by <strong>Edward de Bono</strong>, <em>Six Thinking Hats</em> (1985), for parallel role separation, and the fail-closed pre/post-action gate pattern for runtime safety. Licensed under the <strong>MIT License</strong>.
+    </div>
+
+    <div class="run-foot">
+      <span>HatTrick · github.com/ashihams/HatTrick · hattrick-zeta.vercel.app</span>
+      <span>Page 5 of 5</span>
+    </div>
+  </section>
+
+</body>
+</html>

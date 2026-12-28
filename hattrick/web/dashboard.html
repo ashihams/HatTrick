@@ -885,6 +885,7 @@
       let failCount = 0;
       let isSyncMode = false;
       let stickyLastResult = null;
+      let hasFreshResult = false;
 
       const profilesGrid = document.getElementById("profilesGrid");
       const bidsBody = document.getElementById("bidsBody");
@@ -1031,7 +1032,7 @@
       }
 
       function renderReport(state) {
-        const last = state.last_result || (isSyncMode ? stickyLastResult : null);
+        const last = hasFreshResult ? (state.last_result || stickyLastResult) : null;
         if (last) stickyLastResult = last;
         if (!last) {
           reportPanel.classList.remove("visible");
@@ -1070,6 +1071,11 @@
 
       function renderBids(state) {
         clearNode(bidsBody);
+        if (!hasFreshResult) {
+          selectedBanner.textContent = "selected: none";
+          bidsBody.appendChild(makeEl("div", "ev-reason", "Click Run Task to see bids and selections for this page."));
+          return;
+        }
         const sel = state.selected_agents || [];
         selectedBanner.textContent = "selected: " + (sel.length > 0 ? sel.join(", ") : "none");
         const bids = state.bids || [];
@@ -1286,7 +1292,7 @@
           chain_mode: state.chain_mode,
           verify_status: state.verify_status,
           verify_detail: state.verify_detail,
-          tx_sig: (state.txs || []).map((t) => [t.label, t.status, t.tx_hash]),
+          tx_sig: (state.txs || []).map((t) => [t.label, t.status, t.tx_hash, t.error]),
           stopped: state.stopped,
           selected: state.selected_agents || [],
           bids_len: (state.bids || []).length,
@@ -1305,6 +1311,10 @@
       }
 
       async function triggerRun() {
+        hasFreshResult = true;
+        stickyLastResult = null;
+        lastSignature = "";
+        renderReport({ last_result: null });
         const delayVal = Number(delayInput.value);
         const clamped = Number.isFinite(delayVal) ? Math.min(Math.max(delayVal, 0), 10) : 0.5;
         try {
@@ -1374,6 +1384,9 @@
         btn.addEventListener("click", async () => {
           const name = btn.getAttribute("data-attack");
           try {
+            hasFreshResult = true;
+            stickyLastResult = null;
+            lastSignature = "";
             const payload = await postJson("/attack/" + encodeURIComponent(name));
             if (payload.result) stickyLastResult = payload.result;
             if (payload.state && payload.events) {

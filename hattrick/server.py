@@ -132,6 +132,7 @@ def create_app(
             job_state["run_kind"] = kind
             job_state["started_at"] = time.time()
             job_state["finished_at"] = None
+            job_state["last_result"] = None
             job_state["last_error"] = None
 
         if use_sync_runs:
