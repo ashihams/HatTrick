@@ -334,7 +334,7 @@ class Ledger:
             was_quarantined = record.quarantined
             record.quarantined = False
             record.quarantine_reason = None
-            if was_quarantined or record.score < MIN_SCORE:
+            if was_quarantined or record.score <= MIN_SCORE:
                 record.score = 0.0
             self._save_unlocked()
             return record.model_copy()

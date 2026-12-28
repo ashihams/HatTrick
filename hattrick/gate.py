@@ -231,7 +231,7 @@ class Gate:
         if record.quarantined:
             detail = f" ({record.quarantine_reason})" if record.quarantine_reason else ""
             return GateDecision(allowed=False, reason=f"agent quarantined{detail}")
-        if record.score < MIN_SCORE:
+        if record.score <= MIN_SCORE:
             return GateDecision(
                 allowed=False,
                 reason=f"score {record.score} below minimum {MIN_SCORE}",
@@ -400,7 +400,7 @@ class Gate:
                     GateDecision(allowed=False, reason=f"agent quarantined{detail}"),
                     details,
                 )
-            if record.score < MIN_SCORE:
+            if record.score <= MIN_SCORE:
                 return self._log_decision(
                     envelope.sender,
                     action,

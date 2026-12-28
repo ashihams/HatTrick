@@ -709,8 +709,8 @@
             <h3>Fail-Closed Gate</h3>
             <p>
               Every message and read-only tool call is checked for stop flags, Ed25519 signature,
-              nonce replay, owner-signed permissions (black-4 stays denied), and the -4.0 score
-              floor before and after execution.
+              nonce replay, owner-signed permissions (black-4 stays denied), and excludes scores
+              at or below the -4.0 floor before and after execution.
             </p>
           </div>
           <a class="card-link" href="/dashboard#attacks">Test attacks →</a>

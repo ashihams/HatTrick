@@ -148,12 +148,20 @@ def test_low_score_and_boundary_minus_four(tmp_path: Path) -> None:
     gate, _, ledger, _, _, _, w_priv, _ = _setup_gate(tmp_path)
     now = time.time()
 
-    # Exactly -4.0 is allowed.
+    # Exactly -4.0 is excluded at discovery and before/after action checks.
     ledger.penalize_fake_review("white")
     ledger.penalize_fake_review("white")
     assert ledger.get_record("white").score == -4.0
     ok_env = sign_envelope(w_priv, "white", "t1", "facts", {}, nonce="n-at-4", ts=now)
-    assert gate.check_before(ok_env, "extract_facts", now=now).allowed
+    eligible = gate.check_eligibility("white", "extract_facts")
+    assert not eligible.allowed
+    assert "below minimum" in eligible.reason
+    denied_before = gate.check_before(ok_env, "extract_facts", now=now)
+    assert not denied_before.allowed
+    assert "below minimum" in denied_before.reason
+    denied_after = gate.check_after(ok_env, "extract_facts", now=now)
+    assert not denied_after.allowed
+    assert "below minimum" in denied_after.reason
 
     # Below -4.0 (-6.0) is denied.
     ledger.penalize_fake_review("white")

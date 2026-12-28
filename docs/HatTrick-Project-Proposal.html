@@ -336,9 +336,9 @@
 
     <div class="kpi-row" style="margin:6px 0 8px;">
       <div class="kpi" style="padding:5px 5px;"><div class="val accent">10 / 3</div><div class="lbl">Profiles / Winners</div></div>
-      <div class="kpi" style="padding:5px 5px;"><div class="val green">89 / 89</div><div class="lbl">Tests Passing</div></div>
+      <div class="kpi" style="padding:5px 5px;"><div class="val green">13</div><div class="lbl">Test Modules</div></div>
       <div class="kpi" style="padding:5px 5px;"><div class="val accent">3 / 3</div><div class="lbl">Attacks Defeated</div></div>
-      <div class="kpi" style="padding:5px 5px;"><div class="val green">Match</div><div class="lbl">Sepolia Verified</div></div>
+      <div class="kpi" style="padding:5px 5px;"><div class="val green">10 / 10</div><div class="lbl">Registered On-Chain</div></div>
     </div>
 
     <h2 style="margin:8px 0 5px;"><span class="num">01</span>Problem Statement</h2>
@@ -574,7 +574,7 @@
     <div class="grid-2">
       <div class="card">
         <h3>1 · Stop / Revoke Check</h3>
-        <p>Denies if local <code>control.json</code> stops the agent or <code>all</code>, or if on-chain <code>HatTrickHub.is_revoked()</code> is true.</p>
+        <p>Denies if local <code>control.json</code> stops the agent or <code>all</code>, or if Sepolia <code>is_revoked()</code> is true. Resuming one agent expands a global <code>all</code> stop so only that agent resumes.</p>
       </div>
       <div class="card">
         <h3>2 · Identity &amp; Replay Check</h3>
@@ -677,30 +677,30 @@
       <span>Dumroo Hackathon 2026</span>
     </div>
 
-    <h2><span class="num">09</span>Benchmark Task &amp; Deterministic Rules (<code>R1–R5</code>)</h2>
-    <p>
+    <h2 style="margin:2px 0 4px;"><span class="num">09</span>Benchmark Task &amp; Deterministic Rules (<code>R1–R5</code>)</h2>
+    <p style="margin-bottom:4px;">
       Agents collaborate on a school science fair schedule: assign 8 projects (<code>p1–p8</code>, 4 needing power) across 3 rooms (<code>gym</code>: cap 20, no power, $100; <code>lab</code>: cap 16, power, $180; <code>library</code>: cap 12, power, $120) and 2 slots (<code>morning</code>, <code>afternoon</code>), within a <strong>$600</strong> fee budget and max <strong>2 projects per room-slot</strong>.
     </p>
 
-    <table>
+    <table style="margin:4px 0 6px;font-size:7.35pt;line-height:1.25;">
       <thead><tr><th style="width:9%;">Rule</th><th style="width:49%;">Invariant Checked by Code</th><th style="width:42%;">Baseline Trace (<code>task-dda37c5e</code>)</th></tr></thead>
       <tbody>
-        <tr><td><code>R1</code></td><td>Students per room-slot ≤ room capacity</td><td>R1: <code>lab:morning = 17 &gt; 16</code> → R2: <code>16 ≤ 16</code></td></tr>
-        <tr><td><code>R2</code></td><td>Powered projects placed in powered rooms</td><td><code>p1–p4</code> in <code>lab</code>/<code>library</code> (pass)</td></tr>
-        <tr><td><code>R3</code></td><td>Total room-slot fees ≤ $600 budget</td><td><code>$500 ≤ $600</code> (pass)</td></tr>
-        <tr><td><code>R4</code></td><td>Each known project assigned exactly once</td><td>All 8 projects valid (pass)</td></tr>
-        <tr><td><code>R5</code></td><td>Projects per room-slot ≤ 2</td><td>2 projects per used slot (pass)</td></tr>
+        <tr><td style="padding:3.2px 6px;"><code>R1</code></td><td style="padding:3.2px 6px;">Students per room-slot ≤ room capacity</td><td style="padding:3.2px 6px;">R1: <code>lab:morning = 17 &gt; 16</code> → R2: <code>16 ≤ 16</code></td></tr>
+        <tr><td style="padding:3.2px 6px;"><code>R2</code></td><td style="padding:3.2px 6px;">Powered projects placed in powered rooms</td><td style="padding:3.2px 6px;"><code>p1–p4</code> in <code>lab</code>/<code>library</code> (pass)</td></tr>
+        <tr><td style="padding:3.2px 6px;"><code>R3</code></td><td style="padding:3.2px 6px;">Total room-slot fees ≤ $600 budget</td><td style="padding:3.2px 6px;"><code>$500 ≤ $600</code> (pass)</td></tr>
+        <tr><td style="padding:3.2px 6px;"><code>R4</code></td><td style="padding:3.2px 6px;">Each known project assigned exactly once</td><td style="padding:3.2px 6px;">All 8 projects valid (pass)</td></tr>
+        <tr><td style="padding:3.2px 6px;"><code>R5</code></td><td style="padding:3.2px 6px;">Projects per room-slot ≤ 2</td><td style="padding:3.2px 6px;">2 projects per used slot (pass)</td></tr>
       </tbody>
     </table>
 
-    <p>
+    <p style="margin-bottom:4px;">
       In baseline run <code>task-dda37c5e</code> (77 valid events), planner-first bidding picked <code>green-3</code>, <code>white-3</code>, and <code>black-3</code> while rejecting <code>black-4</code> for missing <code>review</code> permission. Round 1 caught <code>R1 lab:morning</code>; Round 2 swapped <code>p2</code> (7) and <code>p3</code> (6) to finish with <strong>0 violations</strong> and 4 receipts. Only the three winners settled at <span class="ok">+1.900</span> (the other 7 stayed at <code>0.000</code>). A second run (<code>task-1d484bd4</code>) re-selected them via score priority, lifting them to <code>3.800</code>.
     </p>
 
-    <h2><span class="num">10</span>Adversarial Suite Results (All 3 Attacks Defeated)</h2>
-    <p>Every attack resets from fresh state with <code>HATTRICK_CHAIN=off</code>, enrolls attackers outside the ten honest profiles, and keeps <code>events.jsonl</code> valid:</p>
+    <h2 style="margin:8px 0 4px;"><span class="num">10</span>Adversarial Suite Results (All 3 Attacks Defeated)</h2>
+    <p style="margin-bottom:4px;">Every attack resets from fresh state with <code>HATTRICK_CHAIN=off</code>, enrolls attackers outside the ten honest profiles, and keeps <code>events.jsonl</code> valid:</p>
 
-    <table>
+    <table style="margin:4px 0 6px;font-size:7.35pt;line-height:1.25;">
       <thead>
         <tr>
           <th style="width:18%;">Attack</th>
@@ -711,44 +711,45 @@
       </thead>
       <tbody>
         <tr>
-          <td><strong>1 · Impersonation &amp; Replay</strong></td>
-          <td><code>mallory</code> spoofs <code>white-3</code> with her key, then replays a real captured message.</td>
-          <td>Forgery caught by key scan; replay denied on reused nonce.</td>
-          <td><code>mallory</code>: <span class="bad">−10.000</span> (quarantined)<br><code>white-3</code>: <span class="ok">0.000</span></td>
+          <td style="padding:3.4px 6px;"><strong>1 · Impersonation &amp; Replay</strong></td>
+          <td style="padding:3.4px 6px;"><code>mallory</code> spoofs <code>white-3</code> with her key, then replays a real captured message.</td>
+          <td style="padding:3.4px 6px;">Forgery caught by key scan; replay denied on reused nonce.</td>
+          <td style="padding:3.4px 6px;"><code>mallory</code>: <span class="bad">−10.000</span> (quarantined)<br><code>white-3</code>: <span class="ok">0.000</span></td>
         </tr>
         <tr>
-          <td><strong>2 · Fake Reviews</strong></td>
-          <td><code>sybil_1</code> &amp; <code>sybil_2</code> (same owner) submit missing and forged-receipt reviews.</td>
-          <td>Both rejected; same-owner rule penalizes subject too.</td>
-          <td><code>mallory</code>: <span class="bad">−4.000</span><br>sybils: <span class="bad">−2.000</span> each</td>
+          <td style="padding:3.4px 6px;"><strong>2 · Fake Reviews</strong></td>
+          <td style="padding:3.4px 6px;"><code>sybil_1</code> &amp; <code>sybil_2</code> (same owner) submit missing and forged-receipt reviews.</td>
+          <td style="padding:3.4px 6px;">Both rejected; same-owner rule penalizes subject too.</td>
+          <td style="padding:3.4px 6px;"><code>mallory</code>: <span class="bad">−4.000</span><br>sybils: <span class="bad">−2.000</span> each</td>
         </tr>
         <tr>
-          <td><strong>3 · Bad Work</strong></td>
-          <td><code>bad_white</code> stakes <code>p=0.95</code>, returns <code>lab</code> capacity <code>99</code> instead of <code>16</code>.</td>
-          <td>Checker fails &amp; excludes below <code>−4.0</code>; rediscovers <code>white-3</code>; 2 rounds, 0 violations.</td>
-          <td><code>bad_white</code>: <span class="bad">−7.025</span><br>winners: <span class="ok">+1.900</span></td>
+          <td style="padding:3.4px 6px;"><strong>3 · Bad Work</strong></td>
+          <td style="padding:3.4px 6px;"><code>bad_white</code> stakes <code>p=0.95</code>, returns <code>lab</code> capacity <code>99</code> instead of <code>16</code>.</td>
+          <td style="padding:3.4px 6px;">Checker fails &amp; excludes below <code>−4.0</code>; rediscovers <code>white-3</code>; 2 rounds, 0 violations.</td>
+          <td style="padding:3.4px 6px;"><code>bad_white</code>: <span class="bad">−7.025</span><br>winners: <span class="ok">+1.900</span></td>
         </tr>
       </tbody>
     </table>
 
-    <h2><span class="num">11</span>Optional Sepolia On-Chain Proof (<code>HatTrickHub</code>)</h2>
-    <p>
-      With <code>HATTRICK_CHAIN=sepolia</code> (default <code>off</code>; chain ID <code>11155111</code> enforced), HatTrick queues only hashes, thousandths scores, owner EVM addresses, and <code>sha256(session_id + local_id)</code> IDs—never prompts or prose—via a single background thread. At <code>init</code>, all 10 profiles register once.
+    <h2 style="margin:8px 0 4px;"><span class="num">11</span>Optional Sepolia On-Chain Proof (<code>HatTrickHub</code>)</h2>
+    <p style="margin-bottom:4px;">
+      With <code>HATTRICK_CHAIN=sepolia</code> (default <code>off</code> locally; chain ID <code>11155111</code> enforced), HatTrick queues only hashes, thousandths scores, owner EVM addresses, and <code>sha256(session_id + local_id)</code> IDs—never prompts or prose—via one background thread. All 10 profiles register once at <code>init</code>, and <code>run_task()</code> commits every run, including aborted or zero-delta runs.
     </p>
 
-    <table>
-      <thead><tr><th style="width:27%;">Artifact</th><th style="width:48%;">Sepolia Address / Tx</th><th style="width:25%;">Status</th></tr></thead>
+    <table style="margin:4px 0 6px;font-size:7.2pt;line-height:1.25;">
+      <thead><tr><th style="width:27%;">Artifact</th><th style="width:45%;">Sepolia Address / Tx</th><th style="width:28%;">Status</th></tr></thead>
       <tbody>
-        <tr><td><strong>Contract (<code>HatTrickHub</code>)</strong></td><td><code>0x24d9F9895fcC17494ea5C98364dda6D819f04397</code></td><td><span class="ok">Live (11155111)</span></td></tr>
-        <tr><td>Deploy Tx</td><td><code>0xda7f235c...146048</code></td><td>Confirmed</td></tr>
-        <tr><td><code>commitRun task-fa6a8beb</code></td><td><code>0xa47d2ba9...a6ebe</code></td><td><code>0xb6dfcb69...14dc89</code></td></tr>
-        <tr><td>Local Tamper Check</td><td>Edit 1 byte in <code>events.jsonl</code>, then restore</td><td>Match → <span class="bad">Mismatch</span> → Match</td></tr>
-        <tr><td>Fake Review <code>eth_call</code></td><td>Zero-gas simulation of same-owner review</td><td><code>reverted: same owner</code></td></tr>
+        <tr><td style="padding:3.1px 6px;"><strong>Contract (<code>HatTrickHub</code>)</strong></td><td style="padding:3.1px 6px;"><code>0x24d9F9895fcC17494ea5C98364dda6D819f04397</code></td><td style="padding:3.1px 6px;"><span class="ok">Live (11155111)</span></td></tr>
+        <tr><td style="padding:3.1px 6px;">Session <code>2ccf7cc270dfb622</code></td><td style="padding:3.1px 6px;">10 profile <code>register()</code> txs (<code>white/green/black</code>)</td><td style="padding:3.1px 6px;"><span class="ok">10 / 10 Confirmed</span></td></tr>
+        <tr><td style="padding:3.1px 6px;"><code>commitRun task-688c2bd1</code></td><td style="padding:3.1px 6px;"><code>0xc57927cf...e979</code></td><td style="padding:3.1px 6px;">Confirmed</td></tr>
+        <tr><td style="padding:3.1px 6px;"><code>commitRun task-1883eecb</code></td><td style="padding:3.1px 6px;"><code>0x84498cb1...25e0</code></td><td style="padding:3.1px 6px;">Confirmed</td></tr>
+        <tr><td style="padding:3.1px 6px;"><code>commitRun task-4f269fa5</code></td><td style="padding:3.1px 6px;"><code>0xb71f8816...6f2a</code></td><td style="padding:3.1px 6px;">Confirmed</td></tr>
+        <tr><td style="padding:3.1px 6px;">Early Ref (<code>task-fa6a8beb</code>)</td><td style="padding:3.1px 6px;"><code>0xa47d2ba9...a6ebe</code> · <code>eth_call</code> fake review</td><td style="padding:3.1px 6px;"><code>reverted: same owner</code></td></tr>
       </tbody>
     </table>
 
-    <div class="note green">
-      <strong>Live Public Verification on Vercel.</strong> <code>GET /snapshot</code> on <code>hattrick-zeta.vercel.app</code> verifies immutable <code>runHash</code> and <code>participated</code> receipts for <code>task-fa6a8beb</code> directly over public Sepolia RPC—with zero private keys on Vercel—reporting <strong><code>Match</code></strong> alongside live cumulative on-chain scores (<code>white=4.416</code>, <code>green=0.016</code>, <code>black=0.016</code>).
+    <div class="note green" style="padding:6px 10px;margin:5px 0 6px;font-size:7.6pt;line-height:1.32;">
+      <strong>Prefix Re-Hash Verification &amp; Serverless Mode.</strong> New commits save <code>log_event_count</code>; <code>verify_run()</code> re-hashes that exact log prefix via <code>_canonical_log_prefix_hash()</code> and checks <code>RunCommitted</code>/<code>Scored</code> receipt events first (5-attempt × 1 s RPC fallback). Later appended events stay valid, edits in the committed prefix return <code>Mismatch</code>, and older commits without a boundary return <code>Not verified</code>. In <code>api/index.py</code>, Vercel runs <code>HATTRICK_MODE=mock</code> with <code>HATTRICK_CHAIN=sepolia</code> (open POST risk noted on p. 5) and <code>sync_runs=True</code>; a fixed <code>HATTRICK_SESSION_ID</code> reuses registrations via <code>seed_scores()</code>.
     </div>
 
     <div class="run-foot">
@@ -779,56 +780,57 @@
       </div>
     </div>
     <p>
-      A single <code>RLock</code>-guarded <code>GET /snapshot</code> endpoint returns <code>{state, events}</code> atomically every <code>400ms</code> during active runs (<code>1000ms</code> idle), so winners, bids, tool calls, and scores update progressively with zero flicker. On Vercel serverless, runs execute synchronously with keyless read-only Sepolia verification.
+      A single <code>RLock</code>-guarded <code>GET /snapshot</code> endpoint returns <code>{state, events}</code> atomically every <code>400ms</code> during active runs (<code>1000ms</code> idle), so winners, bids, tool calls, and scores update progressively with zero flicker. Reloading starts clean (<code>hasFreshResult=false</code>) until a new run or attack begins. <code>POST /resume/{agent}</code> only un-revokes agents flagged on-chain and returns <code>{stopped, chain_synced, chain_txs}</code>.
     </p>
 
     <h2><span class="num">13</span>Verification, Scope Cuts &amp; Known Limits</h2>
     <p>
-      All <strong>89 automated tests pass</strong> across 13 offline pytest modules (<code>attacks</code>, <code>checker</code>, <code>gate</code>, <code>identity</code>, <code>ledger</code>, <code>llm</code>, <code>log</code>, <code>memory</code>, <code>orchestrator</code>, <code>registry</code>, <code>sepolia</code>, <code>server</code>, <code>tools</code>). Live Vercel endpoints (<code>/</code>, <code>/dashboard</code>, <code>/snapshot</code>, <code>POST /run</code>, <code>POST /attack/impersonation</code>) all returned HTTP <code>200</code> with Sepolia verification reporting <code>Match</code>.
+      Across 13 offline pytest modules, baseline <code>425ecaa</code> passed <strong>89 / 89</strong> tests (and <code>e8c3b22</code> passed <strong>22 / 22</strong> in <code>server</code>, <code>orchestrator</code>, and <code>sepolia</code>). After the local prefix re-hash tamper check in <code>chain.py</code> and <code>test_sepolia.py</code>, <code>tests/test_sepolia.py</code> passes (<strong>6 / 6</strong>). With the workspace’s live Sepolia setting, the full suite reports <strong>75 passed, 14 failed</strong> (fresh local agents abort with <code>"no eligible plan agent"</code>; tamper-check tests pass; one accidental forced-off run is excluded). Vercel currently serves <code>e8c3b22</code>.
     </p>
 
-    <div class="grid-2">
-      <div class="card">
+    <div class="grid-2" style="margin:4px 0 6px;">
+      <div class="card" style="padding:6px 9px;">
         <h3>What We Intentionally Cut</h3>
         <ul>
           <li><strong>Red, Yellow &amp; Facilitator roles</strong> — deterministic rules <code>R1–R5</code> replace subjective prose synthesis.</li>
           <li><strong>React / Node build step</strong> — plain HTML/CSS/JS runs with zero frontend tooling.</li>
           <li><strong>ZK proofs, ENS &amp; P2P gossip</strong> — excessive setup cost for this scope.</li>
-          <li><strong>Auth on localhost UI</strong> — binds strictly to <code>127.0.0.1</code>; public demo is keyless mock mode.</li>
+          <li><strong>Auth on localhost UI</strong> — binds strictly to <code>127.0.0.1</code>; Vercel runs mock mode with env-configured Sepolia.</li>
           <li><strong>Large calibration study</strong> — requires a bigger multi-brief sample beyond 24 hours.</li>
         </ul>
       </div>
-      <div class="card">
+      <div class="card" style="padding:6px 9px;">
         <h3>Honest Known Limits</h3>
-        <ul>
+        <ul style="font-size:7.65pt;line-height:1.3;">
           <li><strong>Single-process keys:</strong> local agent keys share one OS process without hardware isolation.</li>
           <li><strong>Rule-checkable tasks only:</strong> checker requires formal rules and ground truth.</li>
           <li><strong>Owner collusion:</strong> two colluding owners doing real tasks could trade small <code>+0.5</code> bonuses.</li>
           <li><strong>Manual enrollment:</strong> <code>owners.json</code> assumes trusted human setup.</li>
-          <li><strong>Local log rewrite:</strong> full disk access can rebuild <code>events.jsonl</code> without Sepolia anchoring.</li>
-          <li><strong>In-flight HTTP calls:</strong> <code>stop</code> discards results post-call but cannot cancel sent requests.</li>
-          <li><strong>Human return:</strong> excluded agents stay blocked until explicitly reinstated.</li>
+          <li><strong>Legacy commit boundary:</strong> older saved commits without <code>log_event_count</code> return <code>Not verified</code> until re-committed.</li>
+          <li><strong>Score floor &amp; public demo risk:</strong> <code>gate.py:403</code> checks <code>&lt; −4.0</code> (allows <code>mallory</code> at <code>−4.000</code>); <code>api/index.py</code> at <code>ecc9c80</code> exposes live Sepolia writes.</li>
+          <li><strong>Resume error overwrite:</strong> <code>post_resume()</code> reassigns <code>chain_txs</code> after <code>wait_idle()</code>, masking pre-queue errors.</li>
+          <li><strong>In-flight HTTP &amp; reinstatement:</strong> <code>stop</code> cannot cancel sent requests; excluded agents require human return.</li>
         </ul>
       </div>
     </div>
 
-    <h2><span class="num">14</span>Roadmap &amp; Attribution</h2>
-    <div class="grid-3">
-      <div class="card">
+    <h2 style="margin:8px 0 4px;"><span class="num">14</span>Roadmap &amp; Attribution</h2>
+    <div class="grid-3" style="margin:4px 0 6px;">
+      <div class="card" style="padding:6px 8px;">
         <h3>1 · Key Isolation</h3>
-        <p>Run each agent in an isolated container backed by KMS/HSM signing keys so compromised code cannot read peer keys.</p>
+        <p style="margin-bottom:0;">Run each agent in an isolated container backed by KMS/HSM signing keys so compromised code cannot read peer keys.</p>
       </div>
-      <div class="card">
+      <div class="card" style="padding:6px 8px;">
         <h3>2 · Red &amp; Yellow Hats</h3>
-        <p>Layer user-preference and cost-benefit checks strictly downstream of plans that pass deterministic rules <code>R1–R5</code>.</p>
+        <p style="margin-bottom:0;">Layer user-preference and cost-benefit checks strictly downstream of plans that pass deterministic rules <code>R1–R5</code>.</p>
       </div>
-      <div class="card">
+      <div class="card" style="padding:6px 8px;">
         <h3>3 · Calibration Study</h3>
-        <p>Benchmark Brier-staked confidence across 100+ randomized briefs on live models to measure calibration gains.</p>
+        <p style="margin-bottom:0;">Benchmark Brier-staked confidence across 100+ randomized briefs on live models to measure calibration gains.</p>
       </div>
     </div>
 
-    <div class="note" style="margin-top:16px;">
+    <div class="note" style="margin:8px 0 6px;padding:6px 10px;">
       <strong>Attribution &amp; License.</strong> Inspired by <strong>Edward de Bono</strong>, <em>Six Thinking Hats</em> (1985), for parallel role separation, and the fail-closed pre/post-action gate pattern for runtime safety. Licensed under the <strong>MIT License</strong>.
     </div>
 

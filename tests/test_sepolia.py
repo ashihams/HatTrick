@@ -159,8 +159,13 @@ def test_queue_verify_states_and_fake_review_eth_call(tmp_path: Path) -> None:
 
     assert hub.verify_run(events_path=events_path, local_scores={"white": 1.6})["status"] == "Match"
 
-    # Editing local log -> Mismatch
-    events_path.write_text('{"seq":1,"edited":true}\n', encoding="utf-8")
+    # Later append-only events do not change the committed run's log prefix.
+    with events_path.open("a", encoding="utf-8") as log_file:
+        log_file.write('{"seq":2}\n')
+    assert hub.verify_run(events_path=events_path, local_scores={"white": 1.6})["status"] == "Match"
+
+    # Editing an event included in the committed prefix -> Mismatch.
+    events_path.write_text('{"seq":1,"edited":true}\n{"seq":2}\n', encoding="utf-8")
     assert hub.verify_run(events_path=events_path, local_scores={"white": 1.6})["status"] == "Mismatch"
 
     # eth_call fake review simulation returns revert reason without sending a tx

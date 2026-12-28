@@ -78,6 +78,27 @@ def canonical_log_hash(events_path: Path) -> bytes:
     return hashlib.sha256(data).digest()
 
 
+def _canonical_log_snapshot(events_path: Path) -> tuple[bytes, int]:
+    """Return the canonical event-log hash and number of lines in one file read."""
+    if not events_path.exists():
+        data = b""
+    else:
+        data = events_path.read_bytes().replace(b"\r\n", b"\n")
+    return hashlib.sha256(data).digest(), len(data.splitlines())
+
+
+def _canonical_log_prefix_hash(events_path: Path, line_count: int) -> bytes:
+    """Hash exactly the first line_count events, excluding legitimate later appends."""
+    if line_count < 0:
+        raise ValueError("Log event count cannot be negative")
+    if not events_path.exists():
+        data = b""
+    else:
+        data = events_path.read_bytes().replace(b"\r\n", b"\n")
+    lines = data.splitlines(keepends=True)
+    return hashlib.sha256(b"".join(lines[:line_count])).digest()
+
+
 def owner_evm_address(session_id: str, owner_id: str) -> str:
     """Derive a deterministic non-zero address-only EVM identity for an owner (no private key)."""
     from eth_utils import to_checksum_address
@@ -497,7 +518,7 @@ class SepoliaHub:
         state = self.load_state()
         sid = state["session_id"]
         rid = run_id_bytes(sid, task_id)
-        log_digest = canonical_log_hash(events_path)
+        log_digest, log_event_count = _canonical_log_snapshot(events_path)
         ordered = sorted(deltas.items())
         ids = [session_agent_id(sid, aid) for aid, _ in ordered]
         delta_ints = [score_to_thousandths(delta) for _, delta in ordered]
@@ -505,6 +526,7 @@ class SepoliaHub:
             "task_id": task_id,
             "run_id_hex": "0x" + rid.hex(),
             "log_hash_hex": "0x" + log_digest.hex(),
+            "log_event_count": log_event_count,
             "local_scores_milli": {k: score_to_thousandths(v) for k, v in local_scores.items()},
         }
         return self._enqueue(
@@ -580,12 +602,16 @@ class SepoliaHub:
             w3, _ = self._connect(need_key=False)
             contract = self._contract(w3, state.get("contract_address"))
             rid = bytes.fromhex(str(latest["run_id_hex"]).removeprefix("0x"))
-            # The run hash is a snapshot taken when commitRun was queued. The
-            # append-only audit log naturally gains resume/attack events later,
-            # so hashing its current tail would falsely mismatch an old run.
-            local_hash = str(latest.get("log_hash_hex") or "").lower()
-            if not local_hash:
-                local_hash = "0x" + canonical_log_hash(events_path).hex().lower()
+            # Re-hash the exact event-log prefix committed by this run. Later
+            # legitimate events are outside that prefix; edits within it fail.
+            event_count = latest.get("log_event_count")
+            if not isinstance(event_count, int) or isinstance(event_count, bool):
+                return {
+                    "status": "Not verified",
+                    "detail": "Saved run does not include an event-log boundary; re-commit the run to verify tampering",
+                    "tx_hash": latest.get("tx_hash"),
+                }
+            local_hash = "0x" + _canonical_log_prefix_hash(events_path, event_count).hex().lower()
             sid = state["session_id"]
 
             # The confirmed transaction receipt is the most reliable source

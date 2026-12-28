@@ -66,7 +66,7 @@ def agents() -> None:
             status = "quarantined"
         elif "all" in stopped or p.id in stopped:
             status = "stopped"
-        elif rec.score < -4.0:
+        elif rec.score <= -4.0:
             status = "excluded"
         else:
             status = "active"

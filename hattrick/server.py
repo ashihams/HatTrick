@@ -14,6 +14,7 @@ from fastapi.responses import HTMLResponse, JSONResponse
 
 from hattrick.attacks import run_attack
 from hattrick.chain import (
+    CHAIN_STATE_FILE,
     SEPOLIA_CHAIN_ID,
     ChainError,
     SepoliaHub,
@@ -42,7 +43,7 @@ def _agent_status(score: float, quarantined: bool, stopped: bool) -> str:
         return "quarantined"
     if stopped:
         return "stopped"
-    if score < MIN_SCORE:
+    if score <= MIN_SCORE:
         return "excluded"
     return "active"
 
@@ -90,6 +91,10 @@ def create_app(
             and (run_dir / "ledger.json").exists()
             and (run_dir / "control.json").exists()
             and (run_dir / "nonces.json").exists()
+            and (
+                os.getenv("HATTRICK_CHAIN", "off").strip().lower() != "sepolia"
+                or (run_dir / CHAIN_STATE_FILE).exists()
+            )
             and resolved_owners_path.exists()
         )
 

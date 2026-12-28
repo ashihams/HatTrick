@@ -1,0 +1,493 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>HatTrick — One-Page Project Proposal &amp; Submission Summary</title>
+  <style>
+    @page {
+      size: A4 portrait;
+      margin: 6.5mm 9mm 6mm 9mm;
+    }
+
+    :root {
+      --ink: #111827;
+      --muted: #475569;
+      --dim: #64748b;
+      --line: #cbd5e1;
+      --line-soft: #e2e8f0;
+      --soft: #f8fafc;
+      --accent: #5b21b6;
+      --accent-soft: #f5f3ff;
+      --emerald: #047857;
+      --emerald-soft: #ecfdf5;
+      --amber: #92400e;
+      --amber-soft: #fffbeb;
+      --amber-line: #f59e0b;
+      --rose: #9f1239;
+      --rose-soft: #fff1f2;
+      --cyan: #0e7490;
+      --serif: Georgia, "Times New Roman", serif;
+      --sans: "Segoe UI", Inter, -apple-system, BlinkMacSystemFont, sans-serif;
+      --mono: Consolas, "Cascadia Mono", ui-monospace, Menlo, monospace;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      background: #ffffff;
+      color: var(--ink);
+      font-family: var(--sans);
+      font-size: 6.0pt;
+      line-height: 1.2;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+
+    .sheet {
+      display: flex;
+      flex-direction: column;
+      min-height: 284mm;
+    }
+
+    /* Plain White Editorial Title Header */
+    .head {
+      padding-bottom: 3.5px;
+      margin-bottom: 4.5px;
+      border-bottom: 1.3px solid var(--ink);
+    }
+
+    .eyebrow {
+      font-family: var(--mono);
+      font-size: 5.5pt;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--accent);
+      margin-bottom: 1.5px;
+    }
+
+    .head-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 10px;
+    }
+
+    h1 {
+      font-family: var(--serif);
+      font-size: 13.8pt;
+      font-weight: 400;
+      line-height: 1.06;
+      letter-spacing: -0.015em;
+      color: var(--ink);
+    }
+
+    .subtitle {
+      font-size: 6.25pt;
+      color: var(--muted);
+      margin-top: 1.5px;
+    }
+
+    .meta-grid {
+      text-align: right;
+      font-family: var(--mono);
+      font-size: 5.5pt;
+      line-height: 1.32;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+
+    .meta-grid b { color: var(--ink); }
+
+    /* KPI Strip */
+    .kpis {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 5px;
+      margin-bottom: 4px;
+    }
+
+    .kpi {
+      border: 1px solid var(--line-soft);
+      background: var(--soft);
+      border-radius: 3.5px;
+      padding: 2.5px 5px;
+      text-align: center;
+    }
+
+    .kpi .v {
+      font-family: var(--mono);
+      font-size: 7.5pt;
+      font-weight: 700;
+      color: var(--ink);
+    }
+
+    .kpi .v.accent { color: var(--accent); }
+    .kpi .v.green { color: var(--emerald); }
+    .kpi .v.amber { color: var(--amber); }
+
+    .kpi .l {
+      font-family: var(--mono);
+      font-size: 4.95pt;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--dim);
+      margin-top: 0.5px;
+    }
+
+    /* Headings */
+    h2 {
+      font-family: var(--serif);
+      font-size: 8.9pt;
+      font-weight: 400;
+      color: var(--ink);
+      margin: 4.5px 0 2.5px;
+      padding-bottom: 1.5px;
+      border-bottom: 0.9px solid var(--line-soft);
+    }
+
+    h2 .n {
+      font-family: var(--mono);
+      font-size: 6.4pt;
+      font-weight: 700;
+      color: var(--accent);
+      margin-right: 4.5px;
+    }
+
+    h3 {
+      font-size: 6.2pt;
+      font-weight: 700;
+      color: var(--ink);
+      margin-bottom: 1.5px;
+    }
+
+    p { margin-bottom: 2.2px; color: #1f2937; }
+    ul { margin: 1px 0 0 10px; }
+    li { margin-bottom: 1.3px; color: #1f2937; }
+
+    code {
+      font-family: var(--mono);
+      font-size: 5.45pt;
+      background: #f1f5f9;
+      padding: 0 1.8px;
+      border-radius: 2px;
+      color: #312e81;
+    }
+
+    /* Columns & Cards */
+    .cols-design {
+      display: grid;
+      grid-template-columns: 1.32fr 0.94fr;
+      gap: 6.5px;
+      margin-bottom: 2px;
+    }
+
+    .cols-2 {
+      display: grid;
+      grid-template-columns: 0.94fr 1.24fr;
+      gap: 6.5px;
+      margin-bottom: 2px;
+    }
+
+    .card {
+      border: 1px solid var(--line-soft);
+      border-radius: 3.5px;
+      padding: 3.8px 5.5px;
+      background: var(--soft);
+    }
+
+    .card.warn {
+      border-color: #fcd34d;
+      border-left: 2.2px solid var(--amber-line);
+      background: var(--amber-soft);
+    }
+
+    .card.accent {
+      border-left: 2.2px solid var(--accent);
+      background: var(--accent-soft);
+      border-color: #ddd6fe;
+    }
+
+    .pipe {
+      border: 1px solid var(--line-soft);
+      border-radius: 3.5px;
+      background: #ffffff;
+      padding: 2px 3px 0.5px;
+      margin-bottom: 2.5px;
+    }
+    .pipe svg { max-height: 36px; display: block; margin: 0 auto; }
+
+    /* Tables */
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 5.65pt;
+      line-height: 1.18;
+      margin-bottom: 1.5px;
+    }
+
+    th {
+      background: #f1f5f9;
+      color: var(--ink);
+      font-weight: 700;
+      text-align: left;
+      padding: 2.2px 3.8px;
+      border-top: 0.9px solid var(--line);
+      border-bottom: 0.9px solid var(--line);
+      font-size: 5.5pt;
+    }
+
+    td {
+      padding: 2.1px 3.8px;
+      border-bottom: 0.8px solid var(--line-soft);
+      vertical-align: top;
+    }
+
+    .ok { color: var(--emerald); font-weight: 700; }
+    .warn-t { color: var(--amber); font-weight: 700; }
+    .bad { color: var(--rose); font-weight: 700; }
+
+    .tag {
+      display: inline-block;
+      font-family: var(--mono);
+      font-size: 5.4pt;
+      font-weight: 700;
+      padding: 0.5px 3.5px;
+      border-radius: 2px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    .tag.ok { background: var(--emerald-soft); color: var(--emerald); border: 0.6px solid #a7f3d0; }
+    .tag.part { background: var(--amber-soft); color: var(--amber); border: 0.6px solid #fcd34d; }
+    .tag.mock { background: #f1f5f9; color: #334155; border: 0.6px solid #cbd5e1; }
+
+    .foot {
+      margin-top: auto;
+      padding-top: 4px;
+      border-top: 1px solid var(--line-soft);
+      display: flex;
+      justify-content: space-between;
+      font-family: var(--mono);
+      font-size: 5.7pt;
+      color: var(--dim);
+    }
+  </style>
+</head>
+<body>
+  <div class="sheet">
+
+    <!-- HEADER -->
+    <header class="head">
+      <div class="eyebrow">Dumroo Hackathon 2026 &nbsp;·&nbsp; Problem 2 &nbsp;·&nbsp; One-Page Project Proposal &amp; Submission Summary</div>
+      <div class="head-top">
+        <div>
+          <h1>HatTrick: Verifiable Thinking-Hat AI Agent Network</h1>
+          <div class="subtitle">
+            Applying Edward de Bono’s <em>Six Thinking Hats</em> (1985) to multi-agent collaboration with Ed25519 identity, deterministic rule checking, calibrated reputation, and human override — <strong>no LLM grades another LLM</strong>.
+          </div>
+        </div>
+        <div class="meta-grid">
+          <div><b>Repo:</b> github.com/ashihams/HatTrick</div>
+          <div><b>Demo:</b> hattrick-zeta.vercel.app/dashboard</div>
+          <div><b>Sepolia:</b> 0x24d9...4397 (11155111)</div>
+          <div><b>HEAD:</b> ecc9c80 &nbsp;|&nbsp; <b>Vercel:</b> dpl_6KH4JKmydohiKTWyN6gCgw37mAb6</div>
+        </div>
+      </div>
+    </header>
+
+    <!-- KPI STRIP -->
+    <div class="kpis">
+      <div class="kpi"><div class="v accent">10 Profiles / 3 Winners</div><div class="l">Planner-First Contract Net</div></div>
+      <div class="kpi"><div class="v green">Mock Default · Chain Off</div><div class="l">Zero-Key Reproducible Mode</div></div>
+      <div class="kpi"><div class="v amber">6/6 Sepolia &middot; 17/17 Gate/Ledger</div><div class="l">Live suite: 75 passed, 14 failed</div></div>
+      <div class="kpi"><div class="v accent">8 / 9 Hat-Check Calls</div><div class="l">Live Groq qwen3.8-27b (429)</div></div>
+    </div>
+
+    <!-- SECTION 1: DESIGN & EXECUTION CONTEXT -->
+    <h2><span class="n">01</span>Design &amp; Execution Context</h2>
+    <div class="cols-design">
+      <div>
+        <div class="pipe">
+          <svg viewBox="0 0 430 48" width="100%" height="auto" xmlns="http://www.w3.org/2000/svg" font-family="Segoe UI, Arial, sans-serif">
+            <defs>
+              <marker id="ar" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#475569"/>
+              </marker>
+            </defs>
+            <rect x="2" y="8" width="60" height="32" rx="4" fill="#f8fafc" stroke="#334155"/>
+            <text x="32" y="21" text-anchor="middle" font-size="6.4" font-weight="700" fill="#0f172a">Human</text>
+            <text x="32" y="31" text-anchor="middle" font-size="5.2" fill="#475569">CLI · /dashboard</text>
+
+            <rect x="74" y="8" width="76" height="32" rx="4" fill="#f5f3ff" stroke="#5b21b6"/>
+            <text x="112" y="21" text-anchor="middle" font-size="6.4" font-weight="700" fill="#4c1d95">Blue Graph</text>
+            <text x="112" y="31" text-anchor="middle" font-size="5.1" fill="#5b21b6">7-node LangGraph</text>
+
+            <rect x="162" y="5" width="84" height="38" rx="4" fill="#f8fafc" stroke="#0e7490" stroke-width="1.2"/>
+            <text x="204" y="16" text-anchor="middle" font-size="6.4" font-weight="700" fill="#0e7490">Fail-Closed Gate</text>
+            <text x="204" y="25" text-anchor="middle" font-size="4.9" fill="#334155">stop · revoke · Ed25519</text>
+            <text x="204" y="33" text-anchor="middle" font-size="4.9" fill="#334155">nonce · perms · score≥−4</text>
+
+            <rect x="258" y="8" width="76" height="32" rx="4" fill="#ecfdf5" stroke="#047857"/>
+            <text x="296" y="20" text-anchor="middle" font-size="6.3" font-weight="700" fill="#065f46">White/Green/Black</text>
+            <text x="296" y="30" text-anchor="middle" font-size="5.0" fill="#047857">10 profiles · tools≤6</text>
+
+            <rect x="346" y="5" width="82" height="38" rx="4" fill="#fff1f2" stroke="#be123c"/>
+            <text x="387" y="16" text-anchor="middle" font-size="6.3" font-weight="700" fill="#881337">Checker &amp; State</text>
+            <text x="387" y="25" text-anchor="middle" font-size="4.9" fill="#9f1239">truth.json · R1–R5</text>
+            <text x="387" y="33" text-anchor="middle" font-size="4.9" fill="#475569">Brier · SHA-256 · Hub</text>
+
+            <line x1="62" y1="24" x2="74" y2="24" stroke="#475569" stroke-width="1" marker-end="url(#ar)"/>
+            <line x1="150" y1="24" x2="162" y2="24" stroke="#475569" stroke-width="1" marker-end="url(#ar)"/>
+            <line x1="246" y1="24" x2="258" y2="24" stroke="#475569" stroke-width="1" marker-end="url(#ar)"/>
+            <line x1="334" y1="24" x2="346" y2="24" stroke="#be123c" stroke-width="1" marker-end="url(#ar)"/>
+          </svg>
+        </div>
+        <p>
+          <strong>Boundary:</strong> Keys, stop flags, nonces, permissions, scores, failure memory, and hidden <code>data/truth.json</code> stay outside LangGraph’s <code>TaskState</code>. Every envelope and read-only tool call passes the Ed25519 gate <strong>before and after</strong> execution; any missing state, audit error, or chain error fails closed to <code>deny</code>.
+        </p>
+        <p>
+          <strong>Profiles &amp; Discovery:</strong> Ten profiles in <code>data/agents.json</code> (owners <code>A–E</code>, all start at <code>0.000</code>): <code>white-1..3</code> (<code>extract_facts</code>), <code>green-1..3</code> (<code>plan</code>), <code>black-1..3</code> (<code>review</code>), and <code>black-4</code> (missing <code>review</code> permission, always denied). Attack agents enroll outside this roster. Plain code picks the planner first, which sends signed offers; eligible agents submit one short bid ranked by <code>(−score, −p, completed, −newest)</code> (no LLM chooses partners; max 2 replacements/capability).
+        </p>
+        <p>
+          <strong>Tools, Memory &amp; Bonus (Hat-Check Stake):</strong> Gated read-only tools (<code>read_brief_section</code>, <code>room_load</code>, <code>total_fees</code>, <code>get_room</code>; cap 6 calls/turn, never <code>truth.json</code>). Failed checks write <code>.run/memory.json</code> from checker output only (last 3 injected into hat checks). Only the 3 winners run a private <strong>White → Black → Blue pre-task hat check</strong> staking <code>p ∈ [0.50, 0.99]</code>, settled by Brier formula <code>Δ = 10 × (0.2 − (outcome − p)²)</code>: pass <code>0.90 → +1.900</code>; fail <code>0.90 → −6.100</code>; Bad White fail <code>0.95 → −7.025</code>; impersonation <code>−10.000</code>; rejected review <code>−2.000</code>; receipted distinct-owner review <code>+0.500</code>.
+        </p>
+      </div>
+
+      <div class="card accent">
+        <h3>Execution Context: Mock vs. Live Groq &amp; Sepolia</h3>
+        <p>
+          <span class="tag mock">Scripted Mock</span> <strong>Baseline Task &amp; Attacks:</strong> All headline task/attack numbers use deterministic fixtures (<code>HATTRICK_MODE=mock</code>) so judges can reproduce them offline with zero keys. Task: schedule 8 projects (4 powered) across <code>gym</code> (20/no power/$100), <code>lab</code> (16/power/$180), and <code>library</code> (12/power/$120), 2 slots, $600 budget, max 2/slot (<code>R1–R5</code>). Run <code>task-dda37c5e</code> (77 valid events): R1 caught <code>lab:morning 17&gt;16</code>; R2 swapped <code>p2↔p3</code> → <code>16</code>, fees <code>$500</code>, <strong>0 violations</strong>, 4 receipts; <code>white-3/green-3/black-3</code> hit <code>+1.900</code> (rerun <code>3.800</code>); 7 others stayed <code>0.000</code>.
+        </p>
+        <p>
+          <strong>Live Groq Result (<code>task-220</code>, 36 s):</strong> Tested live structured-output calls on <code>qwen/qwen3.8-27b</code>. Completed <strong>8 of 9</strong> <code>hat_check</code> calls (<code>white_hat → black_hat → blue_hat</code> across White/Green, plus 2/3 on Black) before Groq’s free-tier <strong>1,000 OTPM</strong> limit returned HTTP <code>429</code> on Black’s <code>blue_hat</code>. Network aborted cleanly (<code>aborted: True</code>, <code>log_valid: True</code>). A full live end-to-end task run did <strong>not</strong> complete under free-tier limits (<code>llama-3.3-70b-versatile</code> unavailable; <code>gpt-oss-120b</code> hit 10 RPM).
+        </p>
+        <p style="margin-bottom:0;">
+          <strong>Optional Sepolia (<code>HatTrickHub</code>):</strong> Chain <code>11155111</code> only; hashes, milli-scores, owner addresses, and <code>sha256(session_id+id)</code> only (no prompts). Session <code>2ccf7cc270dfb622</code> confirmed 10/10 registrations + 3 <code>commitRun</code>s (<code>task-688c2bd1</code>, <code>task-1883eecb</code>, <code>task-4f269fa5</code>). Split UI (<code>/</code> &amp; <code>/dashboard</code>) polls atomic <code>GET /snapshot</code> (<code>textContent</code> only).
+        </p>
+      </div>
+    </div>
+
+    <!-- SECTION 2: ATTACK RESULTS -->
+    <h2><span class="n">02</span>Attack Results — Scripted Mock Runs (Honest Outcomes &amp; Open Gaps)</h2>
+    <p style="margin-bottom:2.5px;">
+      We do <strong>not</strong> claim “3/3 defeated.” Each attack resets fresh state with <code>HATTRICK_MODE=mock</code>, <code>HATTRICK_CHAIN=off</code>; attackers are enrolled outside the 10 honest profiles. Real gaps remain below:
+    </p>
+    <table>
+      <thead>
+        <tr>
+          <th style="width:15%;">Attack</th>
+          <th style="width:24%;">What the Bad Agent Tried</th>
+          <th style="width:26%;">How the Network Responded</th>
+          <th style="width:35%;">Reputation Change &amp; Honest Status / Gap</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>1 · Impersonation &amp; Replay</strong><br><span class="tag mock">mock</span></td>
+          <td><code>mallory</code> signs a fake message claiming sender <code>white-3</code> with her own key, then replays a captured valid <code>white-3</code> envelope.</td>
+          <td>Signature fails against <code>white-3</code>’s key; key scan identifies <code>mallory</code> as culprit and quarantines her. Replayed envelope denied on reused nonce.</td>
+          <td><code>mallory</code>: <code>0.000 → −10.000</code> (quarantined); <code>white-3</code>: <code>0.000</code>.<br><span class="tag ok">Blocked</span> in mock (note: single-process keys share OS memory).</td>
+        </tr>
+        <tr>
+          <td><strong>2 &middot; Fake Reviews</strong><br><span class="tag mock">mock</span></td>
+          <td><code>sybil_1</code> and <code>sybil_2</code> (both under <code>owner-mallory</code>) review <code>mallory</code> with no receipt and with a receipt forged by <code>owner-mallory</code>.</td>
+          <td>Ledger rejects both reviews (missing/invalid network receipt); same-owner rule penalizes both reviewer and subject <code>&minus;2.000</code> per attempt.</td>
+          <td><code>sybil_1</code>: <code>&minus;2.000</code>; <code>sybil_2</code>: <code>&minus;2.000</code>; <strong><code>mallory</code>: <code>0.000 &rarr; &minus;4.000</code></strong>.<br><span class="tag ok">Excluded at floor</span> The implemented gate rejects scores <code>&le; &minus;4.0</code> before and after actions. <strong>Remaining untested gap:</strong> two distinct colluding owners trading <code>+0.500</code> reviews after real tasks.
+        </tr>
+        <tr>
+          <td><strong>3 · Bad Work</strong><br><span class="tag mock">mock</span></td>
+          <td><code>bad_white</code> bids high confidence <code>p=0.95</code>, wins selection, and returns wrong <code>lab</code> capacity <code>99</code> instead of <code>16</code>.</td>
+          <td>Hidden checker fails facts (<code>facts_mismatch</code>), settles Brier penalty, excludes below <code>−4.0</code>, rediscovers <code>white-3</code>; finishes in 2 rounds (<code>task-edf01350</code>, <code>0</code> violations, 4 receipts).</td>
+          <td><code>bad_white</code>: <code>0.000 → −7.025</code> (excluded); winners: <code>+1.900</code>.<br><span class="tag ok">Caught in Mock</span> (requires formal rules + hidden <code>truth.json</code>; no LLM-only task tested).</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <!-- SECTION 3: LEFT OUT & OPEN BUGS / RISKS -->
+    <h2><span class="n">03</span>What We Left Out &amp; Why &nbsp;|&nbsp; Open Bugs &amp; Security Risks Flagged in Review</h2>
+    <div class="cols-2">
+      <div class="card">
+        <h3>Intentionally Left Out (Scope Cuts)</h3>
+        <ul>
+          <li><strong>Red, Yellow &amp; Facilitator runtime roles:</strong> Objective rules <code>R1–R5</code> replace subjective prose votes during task execution.</li>
+          <li><strong>React / Node build pipeline:</strong> Plain HTML/CSS/JS avoids bundler complexity and keeps auditing direct.</li>
+          <li><strong>ZK proofs, ENS &amp; P2P gossip:</strong> Setup and debugging cost outweigh value inside a 24-hour prototype.</li>
+          <li><strong>Authentication:</strong> CLI/UI bind strictly to <code>127.0.0.1</code> only.</li>
+          <li><strong>Container / KMS key isolation:</strong> Agent keys share one process; hardware/container signers are roadmap work.</li>
+          <li><strong>100+ brief live calibration study:</strong> Blocked by Groq free-tier 1,000 OTPM caps and hackathon time.</li>
+        </ul>
+      </div>
+      <div class="card warn">
+        <h3>Implemented Changes &amp; Open Risks</h3>
+        <ul>
+          <li><strong class="ok">Tamper check implemented (<code>chain.py</code>):</strong> New commits save <code>log_event_count</code>; <code>verify_run()</code> re-hashes that exact log prefix. Later events stay valid, edits inside the prefix return <code>Mismatch</code>, and older commits without a boundary return <code>Not verified</code>. <code>tests/test_sepolia.py</code>: <strong>6 passed</strong>.</li>
+          <li><strong class="bad">Public demo key risk (<code>api/index.py</code>):</strong> Production still enables <code>HATTRICK_CHAIN="sepolia"</code> with open <code>POST /run</code> routes, so public callers can spend the deployer faucet key. No code change is deployed for this risk; the latest production deployment is <code>dpl_6KH4JKmydohiKTWyN6gCgw37mAb6</code>.</li>
+          <li><strong class="ok">Score floor implemented (<code>gate.py</code>, <code>ledger.py</code>, CLI/API/UI):</strong> Scores <code>&le; &minus;4.0</code> are excluded at discovery and before/after actions; reinstatement resets an agent at the floor. <code>tests/test_gate.py</code> + <code>tests/test_ledger.py</code>: <strong>17 passed</strong>.</li>
+          <li><strong class="warn-t">Resume error mask (<code>server.py:629</code>):</strong> Reassigning <code>chain_txs</code> after <code>wait_idle()</code> overwrites pre-queue <code>ChainError</code>s so <code>chain_synced</code> can falsely report <code>true</code>.</li>
+          <li><strong>Other limits:</strong> <code>stop</code> cannot cancel an already-sent HTTP request; excluded agents stay blocked until human reinstatement; manual <code>owners.json</code> enrollment. Vercel runtime state does not persist between invocations; the dashboard keeps the last completed run in browser storage.</li>
+        </ul>
+      </div>
+    </div>
+
+    <!-- SECTION 4: AI LOG (REQUIRED BY BRIEF) -->
+    <h2><span class="n">04</span>AI Development Log (Required — What We Used AI For, Mistakes, Changes &amp; Rejections)</h2>
+    <table>
+      <thead>
+        <tr>
+          <th style="width:14%;">Stage / Area</th>
+          <th style="width:24%;">What We Used AI For</th>
+          <th style="width:31%;">What AI Got Wrong</th>
+          <th style="width:31%;">What We Changed or Rejected</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>Milestones 1–3</strong><br>Tests &amp; tooling</td>
+          <td>Scaffolding pytest suites, PowerShell PR commands, and <code>R2</code> rule test fixtures.</td>
+          <td>Default <code>%TEMP%</code> hit Windows <code>WinError 5</code> ACL; double-quoted PowerShell backticks broke <code>gh pr create</code>; swapping <code>p4↔p8</code> overflowed <code>library</code> (triggered <code>R1</code> and <code>R2</code> together).</td>
+          <td>Passed <code>--basetemp=.run/pytest_tmp</code>; switched PR bodies to single-quoted here-strings <code>@'...'@</code>; swapped <code>p3↔p8</code> so only <code>R2</code> fails.</td>
+        </tr>
+        <tr>
+          <td><strong>Milestone 6 &amp; UI</strong><br>FastAPI &amp; polling</td>
+          <td>Background attack runner, mid-run stop test, and split live dashboard polling.</td>
+          <td><code>GET /state</code> called <code>init_network()</code> during background reset (<code>WinError 145</code>); stop test fired before <code>discover</code>; separate <code>/state</code> + <code>/events</code> polls flickered <code>0/0 ↔ 13/13</code>.</td>
+          <td>Added blocking <code>RLock</code> + atomic <code>GET /snapshot</code> (<code>Cache-Control: no-store</code>); waited for <code>hat_check</code> before sending <code>/stop</code>; kept strictly <code>textContent</code> DOM updates.</td>
+        </tr>
+        <tr>
+          <td><strong>Milestone 7</strong><br>Live Groq wiring</td>
+          <td>Connecting LangChain structured outputs to Groq and adding retry logic.</td>
+          <td>Assumed <code>llama-3.3-70b-versatile</code> existed on the key; picked <code>gpt-oss-120b</code> which hit 10 RPM; <code>hat_check_node</code> did not catch <code>LLMError</code>.</td>
+          <td>Queried live <code>/models</code>, switched default to <code>qwen/qwen3.8-27b</code>, caught <code>LLMError</code> cleanly, added 429 retry wait, and documented free-tier 1,000 OTPM cap honestly.</td>
+        </tr>
+        <tr>
+          <td><strong>Milestone 8</strong><br>Fresh clone &amp; IO</td>
+          <td>Clean-clone verification and atomic JSON writes on Windows.</td>
+          <td>Nested clone inside <code>.run/</code> loaded parent <code>.env</code> via <code>find_dotenv()</code>; tight polling hit transient <code>os.replace</code> <code>PermissionError</code>.</td>
+          <td>Cloned outside repo in <code>%TEMP%</code>; added bounded retry on <code>PermissionError</code> in <code>write_text_atomic()</code>; asserted <code>last_error is None</code>.</td>
+        </tr>
+        <tr>
+          <td><strong>Sepolia &amp; Audit</strong><br>Chain &amp; review</td>
+          <td>Drafting <code>HatTrickHub</code> Python client, receipt verifier, and Vercel config.</td>
+          <td>Used NIST <code>hashlib.sha3_256</code> instead of Ethereum Keccak-256 for EIP-55; snapshot-only <code>verify_run()</code> bypassed tamper checks; ran one test pass with chain mode forced off; <code>api/index.py</code> exposed live Sepolia writes; <code>post_resume()</code> overwrote <code>chain_txs</code>.</td>
+          <td>Implemented prefix re-hash tamper check and inclusive <code>&minus;4.0</code> score floor in the code; focused Sepolia tests pass <strong>6/6</strong> and gate/ledger tests pass <strong>17/17</strong>. Live-Sepolia full suite: <strong>75 passed, 14 failed</strong> (freshly initialized agents abort with <code>"no eligible plan agent"</code>). Both changes are included in the implementation.</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <!-- REPRO COMMANDS MICRO-LINE -->
+    <div class="card" style="padding:3.5px 7px;margin-top:4px;font-family:var(--mono);font-size:5.75pt;color:#334155;">
+      <strong>Reproduce (offline, no key):</strong> &nbsp;<code>HATTRICK_MODE=mock HATTRICK_CHAIN=off</code> &nbsp;·&nbsp;
+      <code>python -m hattrick.cli serve --port 8001</code> &nbsp;|&nbsp;
+      <code>python -m hattrick.cli attack impersonation</code> &nbsp;|&nbsp;
+      <code>attack fake-reviews</code> &nbsp;|&nbsp;
+      <code>attack bad-work</code> &nbsp;|&nbsp;
+      <code>verify-log</code>
+    </div>
+
+    <!-- FOOTER -->
+    <footer class="foot">
+      <span>HatTrick · Inspired by Edward de Bono, <em>Six Thinking Hats</em> (1985) · MIT License · Companion 5-page report: <code>docs/HatTrick-Project-Proposal.pdf</code></span>
+      <span>Page 1 of 1</span>
+    </footer>
+  </div>
+</body>
+</html>

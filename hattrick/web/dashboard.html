@@ -886,6 +886,7 @@
       let isSyncMode = false;
       let stickyLastResult = null;
       let hasFreshResult = false;
+      const CLIENT_RUN_CACHE_KEY = "hattrick:last-serverless-run:v1";
 
       const profilesGrid = document.getElementById("profilesGrid");
       const bidsBody = document.getElementById("bidsBody");
@@ -1183,7 +1184,7 @@
           });
           btnWrap.appendChild(toggleBtn);
 
-          if (agent.quarantined || agent.score < state.min_score) {
+          if (agent.quarantined || agent.score <= state.min_score) {
             const reinBtn = makeEl("button", "mini-btn", "Reinstate");
             reinBtn.type = "button";
             reinBtn.addEventListener("click", async () => {
@@ -1320,6 +1321,27 @@
           renderChainPanel(state);
           renderReport(state);
         }
+        if (state.sync_runs && state.last_result && events.count > 1) {
+          try {
+            localStorage.setItem(CLIENT_RUN_CACHE_KEY, JSON.stringify({ state, events }));
+          } catch (_) {
+            // The live page still works when browser storage is unavailable.
+          }
+        }
+      }
+
+      function restoreServerlessRun() {
+        try {
+          const cached = JSON.parse(localStorage.getItem(CLIENT_RUN_CACHE_KEY) || "null");
+          if (!cached || !cached.state || !cached.events || !cached.state.last_result) return false;
+          hasFreshResult = true;
+          stickyLastResult = cached.state.last_result;
+          applySnapshot(cached.state, cached.events);
+          setNotice("Showing this browser's last completed serverless run. Run again to refresh it.", false);
+          return true;
+        } catch (_) {
+          return false;
+        }
       }
 
       async function triggerRun() {
@@ -1353,6 +1375,16 @@
           const snap = await snapRes.json();
           const state = snap.state;
           const events = snap.events;
+          if (
+            hasFreshResult &&
+            stickyLastResult &&
+            state.sync_runs &&
+            !state.last_result &&
+            events.count <= 1
+          ) {
+            failCount = 0;
+            return;
+          }
           failCount = 0;
           applySnapshot(state, events);
           if (state.sync_runs) {
@@ -1431,6 +1463,7 @@
         }
       });
 
+      restoreServerlessRun();
       refresh();
     })();
   </script>

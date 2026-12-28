@@ -6,7 +6,7 @@
 - **Control Dashboard:** https://hattrick-zeta.vercel.app/dashboard
 - **Repository:** https://github.com/ashihams/HatTrick
 - **Sepolia Contract (`HatTrickHub`, Chain ID `11155111`):** [`0x24d9F9895fcC17494ea5C98364dda6D819f04397`](https://sepolia.etherscan.io/address/0x24d9F9895fcC17494ea5C98364dda6D819f04397)
-- **Status:** `89/89` tests passing · `3/3` attacks defeated · Sepolia read-only verification: **`Match`**
+- **Status:** Active 10-profile Sepolia session (`2ccf7cc270dfb622`) confirmed · Prefix re-hash tamper check implemented (`tests/test_sepolia.py`: `6/6`) · Live-Sepolia suite: `75 passed, 14 failed` (see Section 6)
 
 ---
 
@@ -99,7 +99,7 @@ Every profile starts at score `0.000`. No per-agent subclass is created. Attack 
 
 Every action is verified **before** calling the model and **after** it returns:
 
-1. **Stop / Revoke:** Denies if local `control.json` or Sepolia `is_revoked()` blocks the agent.
+1. **Stop / Revoke:** Denies if local `control.json` or Sepolia `is_revoked()` blocks the agent. Resuming one agent while global `"all"` stop is active expands the stop list via `ControlStore.resume(target, agent_ids=...)` so only the requested agent resumes.
 2. **Identity & Replay:** Verifies Ed25519 signature over canonical sorted JSON, `±60s` timestamp window, and single-use nonce. Failed signatures trigger a key scan to penalize the impersonating culprit (`-10.0`, quarantined) while sparing the claimed sender.
 3. **Permissions:** Checks owner-signed `allowed_actions`.
 4. **Reputation Floor:** Denies quarantined agents or `score < -4.0`.
@@ -149,25 +149,27 @@ Schedule 8 projects (`p1–p8`, 4 needing power) across 3 rooms (`gym` cap 20 / 
 
 ### Sepolia `HatTrickHub` Verification (`11155111`)
 
-With `HATTRICK_CHAIN=sepolia` (default `off`), only hashes, thousandths scores, owner addresses, and `sha256(session_id + local_id)` IDs go on-chain—never prompts or agent text. All 10 profiles queue once at `init` via a single background thread.
+With `HATTRICK_CHAIN=sepolia` (default `off` locally), only hashes, thousandths scores, owner addresses, and `sha256(session_id + local_id)` IDs go on-chain—never prompts or agent text. All 10 profiles queue once at `init` via a single background thread.
 
 - **Contract:** [`0x24d9F9895fcC17494ea5C98364dda6D819f04397`](https://sepolia.etherscan.io/address/0x24d9F9895fcC17494ea5C98364dda6D819f04397)
-- **Reference Run (`task-fa6a8beb`):** `commitRun` [`0xa47d2ba9...a6ebe`](https://sepolia.etherscan.io/tx/0xa47d2ba919dc343e9414e4ccc4e2ff4b63bc83de10590c00795d70357b9a6ebe), `logHash` `0xb6dfcb69...14dc89`.
-- **Tamper & Simulation Checks:** Match → edited local log: **`Mismatch`** → restored: Match. Zero-gas `eth_call` fake review reverted with `execution reverted: same owner`.
-- **Live Vercel Proof:** `https://hattrick-zeta.vercel.app/snapshot` verifies immutable `runHash` + `participated` receipts and reports **`Match`** with live cumulative scores (`white=4.416`, `green=0.016`, `black=0.016`).
+- **Active 10-Profile Session (`2ccf7cc270dfb622`):** All 10 profile registrations (`white-1..3`, `green-1..3`, `black-1..4`) confirmed on-chain, plus confirmed `commitRun` transactions for `task-688c2bd1` ([`0xc57927cf...e979`](https://sepolia.etherscan.io/tx/0xc57927cf633c5a231238c5bfae34fb75f2d5a2122a5c14de4733459c3a3fe979)), `task-1883eecb` ([`0x84498cb1...25e0`](https://sepolia.etherscan.io/tx/0x84498cb1a91d83716b100a9347234f11ee304181b9932470bc0411b69ff325e0)), and `task-4f269fa5` ([`0xb71f8816...6f2a`](https://sepolia.etherscan.io/tx/0xb71f8816f20425544990130daf079784eccd5d25cfc5a608c292808244526f2a)).
+- **Every Run Committed:** `run_task()` queues `commitRun` at the end of every run, including aborted and zero-delta runs.
+- **Earlier 3-Agent Reference (`task-fa6a8beb`):** `commitRun` [`0xa47d2ba9...a6ebe`](https://sepolia.etherscan.io/tx/0xa47d2ba919dc343e9414e4ccc4e2ff4b63bc83de10590c00795d70357b9a6ebe), `logHash` `0xb6dfcb69...14dc89`. Zero-gas `eth_call` fake review reverted with `execution reverted: same owner`.
+- **Prefix Re-Hash Tamper Verification (`chain.py:521,607`):** New `commitRun` records save `log_event_count`; `verify_run()` re-hashes that exact log prefix via `_canonical_log_prefix_hash(events_path, event_count)` and checks `RunCommitted`/`Scored` events from the confirmed receipt first (with a 5-attempt × 1 s RPC read-replica fallback). Later appended events stay valid, edits inside the committed prefix return **`Mismatch`**, and older saved commits without a boundary return **`Not verified`**.
+- **Sepolia-Backed Vercel Deployment (`api/index.py`):** Configured with `HATTRICK_MODE="mock"`, `HATTRICK_CHAIN="sepolia"`, and `sync_runs=True` (waiting via `wait_idle()` before serverless responses return). Setting a fixed `HATTRICK_SESSION_ID` reuses already registered on-chain agents and restores cold-start balances via `seed_scores()` and `scores_for()`.
 
 ---
 
 ## 6. Human Control, Scope, Limitations & Roadmap
 
-- **Split Synapse Web UI:** Plain HTML/CSS/JS with `Cache-Control: no-store` and strictly `textContent`-only DOM rendering (no `innerHTML`). `GET /` serves the landing page; `GET /dashboard` displays 10 profile cards with `SELECTED` highlights, failure chips, live bid ranking, attack buttons, `events.jsonl` stream, and Sepolia links.
-- **Atomic Streaming:** `GET /snapshot` returns `{state, events}` under one `RLock`, polled every `400ms` during active runs (`1000ms` idle) for flicker-free progressive updates.
-- **Verification:** **`89 passed`** across 13 offline pytest modules; live Vercel endpoints (`/`, `/dashboard`, `/snapshot`, `POST /run`, `POST /attack/impersonation`) all verified `200`.
+- **Split Synapse Web UI:** Plain HTML/CSS/JS with `Cache-Control: no-store` and strictly `textContent`-only DOM rendering (no `innerHTML`). `GET /` serves the landing page; `GET /dashboard` displays 10 profile cards with `SELECTED` highlights, failure chips, live bid ranking, attack buttons, `events.jsonl` stream, and Sepolia links. Reloading starts with a clean view (`hasFreshResult=false`), hiding stale winners and bids until a new run or attack starts.
+- **Atomic Streaming & Resume Feedback:** `GET /snapshot` returns `{state, events}` under one `RLock`, polled every `400ms` during active runs (`1000ms` idle) for flicker-free progressive updates. `POST /resume/{agent}` only queues `setRevoked(aid, false)` when `is_revoked(aid)` is true and returns `{stopped, chain_synced, chain_txs}`.
+- **Verification:** Baseline **`425ecaa`** passed **`89/89`** offline tests across 13 pytest modules (and `e8c3b22` passed `22/22` in `test_server.py`, `test_orchestrator.py`, and `test_sepolia.py`). After implementing prefix re-hash tamper checking in local `hattrick/chain.py` and `tests/test_sepolia.py`, **`tests/test_sepolia.py` passes (`6 passed`)**. With the workspace's live Sepolia setting enabled, the full suite reports **`75 passed, 14 failed`** — those 14 failures occur in tests that initialize fresh local agents and abort with `"no eligible plan agent"`, while the tamper-check tests pass. (An earlier accidental run with chain mode forced off is not counted as the live-chain result.) Live Vercel currently serves `e8c3b22`, not `ecc9c80` or these uncommitted edits.
 
 ### Scope Cuts & Known Limits
 
 - **Cut:** Red/Yellow/Facilitator runtime roles, React build tooling, ZK/ENS/P2P, localhost auth, and multi-brief calibration study—keeping the prototype minimal, fast, and inspectable.
-- **Limits:** Single-process local keys; formal rule-checkable tasks only; two colluding owners could trade small `+0.5` bonuses; manual `owners.json` enrollment; local log rewrite possible without Sepolia anchoring; `stop` cannot cancel an already-sent HTTP request; excluded agents require human reinstatement.
+- **Limits:** Single-process local keys; formal rule-checkable tasks only; two colluding owners could trade small `+0.5` bonuses (not tested); `gate.py:403` checks `score < -4.0` so `mallory` at exactly `-4.000` is still allowed; manual `owners.json` enrollment; older saved commits without `log_event_count` return `Not verified` until re-committed; `stop` cannot cancel an already-sent HTTP request; excluded agents require human reinstatement; in `post_resume()`, reassigning `chain_txs` after `wait_idle()` can overwrite an earlier pre-queue `ChainError` so `chain_synced` may falsely report `true`; `api/index.py` at `ecc9c80` sets `HATTRICK_CHAIN="sepolia"` with open POST routes (should be turned off before redeploy).
 
 ### Roadmap
 
