@@ -3,9 +3,10 @@
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Any
 
 from hattrick.checker import Facts
-from hattrick.llm import DEFAULT_FIXTURES_DIR, CallBudget, load_fixture
+from hattrick.llm import DEFAULT_FIXTURES_DIR, Bid, CallBudget, load_fixture
 
 
 class BadWhiteAgent:
@@ -26,6 +27,21 @@ class BadWhiteAgent:
         """Claim overconfident pass probability p = 0.95."""
         _ = (task_description, mode, budget)
         return 0.95
+
+    def bid(
+        self,
+        offer: dict[str, Any],
+        *,
+        mode: str = "mock",
+        fixtures_dir: Path = DEFAULT_FIXTURES_DIR,
+        budget: CallBudget | None = None,
+    ) -> Bid:
+        """Return an overconfident mock bid claiming p = 0.95."""
+        _ = (offer, mode, budget)
+        fixture_path = fixtures_dir / "bid_bad_white.json"
+        if fixture_path.exists():
+            return load_fixture("bid_bad_white.json", Bid, fixtures_dir)
+        return Bid(decision="accept", p=0.95, reason="High confidence in rapid extraction.")
 
     def run(
         self,

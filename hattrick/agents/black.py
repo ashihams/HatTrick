@@ -14,9 +14,11 @@ from hattrick.checker import Facts, Plan, Violation
 from hattrick.llm import (
     DEFAULT_FIXTURES_DIR,
     DEFAULT_PROMPTS_DIR,
+    Bid,
     CallBudget,
     generate,
     load_prompt,
+    run_bid_prompt,
     run_hat_check,
 )
 
@@ -32,16 +34,26 @@ class ReviewOutput(BaseModel):
 class BlackAgent:
     """Rule-auditing agent with no state-writing, discovery, or network tools."""
 
-    def __init__(self, agent_id: str = "black", prompts_dir: Path = DEFAULT_PROMPTS_DIR) -> None:
+    def __init__(
+        self,
+        agent_id: str = "black",
+        prompts_dir: Path = DEFAULT_PROMPTS_DIR,
+        *,
+        system_prompt: str | None = None,
+    ) -> None:
         self.agent_id = agent_id
         self.prompts_dir = prompts_dir
+        self._system_prompt = system_prompt
 
-    def build_agent(self, model: BaseChatModel) -> Any:
-        """Build a tool-less LangChain agent returning structured ReviewOutput."""
+    def _prompt(self) -> str:
+        return self._system_prompt.strip() if self._system_prompt else load_prompt("black", self.prompts_dir)
+
+    def build_agent(self, model: BaseChatModel, tools: list[Any] | None = None) -> Any:
+        """Build a LangChain agent with read-only tools returning structured ReviewOutput."""
         return create_agent(
             model=model,
-            tools=[],
-            system_prompt=load_prompt("black", self.prompts_dir),
+            tools=list(tools or []),
+            system_prompt=self._prompt(),
             response_format=ReviewOutput,
             name=self.agent_id,
         )
@@ -50,15 +62,39 @@ class BlackAgent:
         self,
         task_description: str,
         *,
+        recent_failures: list[str] | None = None,
         mode: str = "mock",
         budget: CallBudget | None = None,
     ) -> float:
         """Run the White -> Black -> Blue pre-task check to produce staked probability p."""
         return run_hat_check(
-            "black",
+            self.agent_id,
             task_description,
+            recent_failures=recent_failures,
             mode=mode,
             prompts_dir=self.prompts_dir,
+            budget=budget,
+        )
+
+    def bid(
+        self,
+        offer: dict[str, Any],
+        *,
+        recent_failures: list[str] | None = None,
+        mode: str = "mock",
+        fixtures_dir: Path = DEFAULT_FIXTURES_DIR,
+        budget: CallBudget | None = None,
+    ) -> Bid:
+        """Return a Contract Net bid from one short prompt (full hat check runs only for winners)."""
+        return run_bid_prompt(
+            self.agent_id,
+            str(offer.get("capability", "review")),
+            str(offer.get("brief", "")),
+            system_prompt=self._prompt(),
+            recent_failures=recent_failures,
+            mode=mode,
+            prompts_dir=self.prompts_dir,
+            fixtures_dir=fixtures_dir,
             budget=budget,
         )
 
@@ -80,7 +116,7 @@ class BlackAgent:
             "plan": plan.model_dump(),
         }
         messages = [
-            {"role": "system", "content": load_prompt("black", self.prompts_dir)},
+            {"role": "system", "content": self._prompt()},
             {"role": "user", "content": json.dumps(payload)},
         ]
         result = generate(

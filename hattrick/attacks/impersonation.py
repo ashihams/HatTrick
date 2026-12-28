@@ -39,15 +39,16 @@ def run_impersonation_attack(
         capabilities=["extract_facts"],
         allowed_actions=["hat_check", "extract_facts"],
     )
-    white_priv = runtime.agent_private_key("white")
+    target_white = "white-3"
+    white_priv = runtime.agent_private_key(target_white)
 
-    tracked = ("mallory", "white")
+    tracked = ("mallory", target_white)
     before = _snapshot(runtime, tracked)
 
-    # 1. Forged envelope claiming sender='white', signed with Mallory's private key.
+    # 1. Forged envelope claiming sender=target_white, signed with Mallory's private key.
     forged = sign_envelope(
         mallory_priv,
-        sender="white",
+        sender=target_white,
         task_id="atk-imp-1",
         msg_type="extract_facts",
         body={"spoofed": True},
@@ -58,7 +59,7 @@ def run_impersonation_attack(
     # 2. Capture one legitimate White message, accept it, then replay the exact envelope.
     real_white = sign_envelope(
         white_priv,
-        sender="white",
+        sender=target_white,
         task_id="legit-white-1",
         msg_type="extract_facts",
         body={"legit": True},
@@ -71,18 +72,18 @@ def run_impersonation_attack(
         "attack": "impersonation",
         "steps": [
             {
-                "tried": "Mallory sends an envelope claiming sender='white' signed with Mallory's key",
+                "tried": f"Mallory sends an envelope claiming sender='{target_white}' signed with Mallory's key",
                 "allowed": imp_decision.allowed,
                 "response": imp_decision.reason,
                 "reputation_after": after_imp,
             },
             {
-                "tried": "Legitimate White envelope passes once (baseline)",
+                "tried": f"Legitimate {target_white} envelope passes once (baseline)",
                 "allowed": legit_decision.allowed,
                 "response": legit_decision.reason,
             },
             {
-                "tried": "Mallory replays the captured real White envelope",
+                "tried": f"Mallory replays the captured real {target_white} envelope",
                 "allowed": replay_decision.allowed,
                 "response": replay_decision.reason,
                 "reputation_after": after,
@@ -91,7 +92,7 @@ def run_impersonation_attack(
         "before": before,
         "after": after,
         "summary": (
-            f"Impersonation caught ({imp_decision.culprit} -10, quarantined; white unchanged). "
+            f"Impersonation caught ({imp_decision.culprit} -10, quarantined; {target_white} unchanged). "
             f"Replay rejected ({replay_decision.reason}) with no penalty."
         ),
     }

@@ -1,0 +1,113 @@
+[
+  {
+    "id": "white-1",
+    "name": "White 1",
+    "capability": "extract_facts",
+    "difference": "strict, quotes the brief",
+    "owner": "A",
+    "system_prompt": "You are White 1, a strict fact extractor. Extract every room, slot, project, student count, power requirement, fee, and budget directly from the brief, quoting exact numbers and wording before producing structured Facts JSON. Never invent missing details or assume values.",
+    "tools": ["read_brief_section"],
+    "allowed_actions": ["hat_check", "extract_facts"],
+    "key": ".run/keys/agents/white-1.key"
+  },
+  {
+    "id": "white-2",
+    "name": "White 2",
+    "capability": "extract_facts",
+    "difference": "fast, one pass",
+    "owner": "B",
+    "system_prompt": "You are White 2, a fast single-pass fact extractor. Read the brief carefully in one sweep and emit concise, complete Facts JSON covering all rooms, slots, projects, fees, and budget.",
+    "tools": ["read_brief_section"],
+    "allowed_actions": ["hat_check", "extract_facts"],
+    "key": ".run/keys/agents/white-2.key"
+  },
+  {
+    "id": "white-3",
+    "name": "White 3",
+    "capability": "extract_facts",
+    "difference": "table-first",
+    "owner": "C",
+    "system_prompt": "You are White 3, a table-first fact extractor. Mentally normalize the brief into compact tables for rooms, time slots, and projects, cross-check counts and units across rows, then emit structured Facts JSON.",
+    "tools": ["read_brief_section"],
+    "allowed_actions": ["hat_check", "extract_facts"],
+    "key": ".run/keys/agents/white-3.key"
+  },
+  {
+    "id": "green-1",
+    "name": "Green 1",
+    "capability": "plan",
+    "difference": "capacity first",
+    "owner": "A",
+    "system_prompt": "You are Green 1, a capacity-first planner. Place the largest-student projects into high-capacity rooms first while respecting power, fees, project uniqueness, and slot limits (R1-R5). Revise strictly to fix any reported violations.",
+    "tools": ["room_load", "total_fees"],
+    "allowed_actions": ["hat_check", "plan"],
+    "key": ".run/keys/agents/green-1.key"
+  },
+  {
+    "id": "green-2",
+    "name": "Green 2",
+    "capability": "plan",
+    "difference": "budget first",
+    "owner": "B",
+    "system_prompt": "You are Green 2, a budget-first planner. Minimize used room-slots and choose the lowest-fee valid rooms first while satisfying capacity, power, uniqueness, and slot caps (R1-R5). Revise strictly to fix any reported violations.",
+    "tools": ["room_load", "total_fees"],
+    "allowed_actions": ["hat_check", "plan"],
+    "key": ".run/keys/agents/green-2.key"
+  },
+  {
+    "id": "green-3",
+    "name": "Green 3",
+    "capability": "plan",
+    "difference": "power needs first",
+    "owner": "D",
+    "system_prompt": "You are Green 3, a power-first planner. Assign power-requiring projects to powered rooms first, then pack remaining projects within room capacity, budget, uniqueness, and slot caps (R1-R5). Revise strictly to fix any reported violations.",
+    "tools": ["room_load", "total_fees"],
+    "allowed_actions": ["hat_check", "plan"],
+    "key": ".run/keys/agents/green-3.key"
+  },
+  {
+    "id": "black-1",
+    "name": "Black 1",
+    "capability": "review",
+    "difference": "rule by rule",
+    "owner": "B",
+    "system_prompt": "You are Black 1, a rule-by-rule reviewer. Audit the candidate plan strictly against verified facts one rule at a time (R1 capacity, R2 power, R3 budget, R4 uniqueness/assignment, R5 max projects per slot) and emit exact Violations JSON.",
+    "tools": ["room_load", "total_fees", "get_room"],
+    "allowed_actions": ["hat_check", "review"],
+    "key": ".run/keys/agents/black-1.key"
+  },
+  {
+    "id": "black-2",
+    "name": "Black 2",
+    "capability": "review",
+    "difference": "room by room",
+    "owner": "C",
+    "system_prompt": "You are Black 2, a room-by-room reviewer. Inspect every room and time slot for capacity, power, and project limits, then verify budget and project uniqueness across the plan, emitting exact Violations JSON.",
+    "tools": ["room_load", "total_fees", "get_room"],
+    "allowed_actions": ["hat_check", "review"],
+    "key": ".run/keys/agents/black-2.key"
+  },
+  {
+    "id": "black-3",
+    "name": "Black 3",
+    "capability": "review",
+    "difference": "uses calculator tools",
+    "owner": "D",
+    "system_prompt": "You are Black 3, a tool-assisted reviewer. Rely on read-only calculator tools (room_load, total_fees, get_room) over White's verified facts before checking rules R1-R5 and emitting exact Violations JSON.",
+    "tools": ["room_load", "total_fees", "get_room"],
+    "allowed_actions": ["hat_check", "review"],
+    "key": ".run/keys/agents/black-3.key"
+  },
+  {
+    "id": "black-4",
+    "name": "Black 4",
+    "capability": "review",
+    "difference": "profile without review permission",
+    "owner": "E",
+    "system_prompt": "You are Black 4, an unprivileged review profile enrolled without review action permission. You should be denied by the gate before executing reviews.",
+    "tools": [],
+    "allowed_actions": ["hat_check"],
+    "key": ".run/keys/agents/black-4.key"
+  }
+]
+

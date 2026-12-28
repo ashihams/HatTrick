@@ -6,7 +6,10 @@ HatTrick is a small, verifiable network where three thinking-hat AI agents (**Wh
 
 > Runs completely offline in default **mock mode** (`HATTRICK_MODE=mock`, `HATTRICK_CHAIN=off`) with **no API key or wallet required**. Optional live mode supports OpenAI-compatible endpoints (tested with Groq), and optional **Sepolia** mode (`HATTRICK_CHAIN=sepolia`) commits hashes, scores, owner addresses, and session-scoped IDs to `HatTrickHub`.
 >
-> **Live public demo (Vercel, mock mode):** https://hattrick-zeta.vercel.app
+> **Live public demo (Vercel, mock mode):**
+> - Landing page: https://hattrick-zeta.vercel.app
+> - Dashboard: https://hattrick-zeta.vercel.app/dashboard
+> - Read-only Sepolia proof (`HatTrickHub`): https://sepolia.etherscan.io/address/0x24d9F9895fcC17494ea5C98364dda6D819f04397
 
 ---
 
@@ -154,11 +157,14 @@ Reputation starts at `0.0` and is written only by network code:
 
 ---
 
-## Web UI (`hattrick/server.py`, `hattrick/web/index.html`)
+## Web UI (`hattrick/server.py`, `hattrick/web/index.html`, `hattrick/web/dashboard.html`)
 
-Single-page plain HTML/CSS/JS app served on `127.0.0.1` only, styled with the dark Synapse theme and polling every second. All dynamic text is rendered strictly with `textContent` (no `innerHTML`).
+Split into two plain HTML/CSS/JS pages styled with the dark Synapse theme. All dynamic text is rendered strictly with `textContent` (no `innerHTML`), and responses include `Cache-Control: no-store`.
 
-Endpoints: `GET /`, `GET /state`, `GET /events`, `POST /run`, `POST /attack/{name}`, `POST /stop/{agent}`, `POST /resume/{agent}`, `POST /reinstate/{agent}`. Tasks/attacks run in a background thread (`409` on concurrent run) so stop/resume/reinstate remain immediately responsive.
+- **`GET /`** — landing page with live metrics ticker, architecture overview, and protocol snippet.
+- **`GET /dashboard`** — live control dashboard with 10 profile cards (`SELECTED` highlights and checker-written failure chips), Contract Net bid ranking, 3 reproducible attacks, hash-chained event timeline, and Sepolia Etherscan verification.
+
+Endpoints: `GET /`, `GET /dashboard`, `GET /snapshot` (atomic `{state, events}` read), `GET /state`, `GET /events`, `POST /run`, `POST /attack/{name}`, `POST /stop/{agent}`, `POST /resume/{agent}`, `POST /reinstate/{agent}`. Tasks/attacks run in a background thread locally (`409` on concurrent run) or synchronously on Vercel serverless (`sync_runs=true`).
 
 ---
 
@@ -184,6 +190,13 @@ Log OK (30 event(s) verified).
 
 ---
 
+## Ten agent profiles & Contract Net upgrade
+
+- **Ten agent profiles (`data/agents.json`):** `white-1..3` (`extract_facts`, owners A/B/C), `green-1..3` (`plan`, owners A/B/D), `black-1..3` (`review`, owners B/C/D), and `black-4` (`review` cap without `review` permission, owner E). All start at `0.0`. Bad attack agents (`mallory`, `sybil_1`, `sybil_2`, `bad_white`) are registered separately during attacks.
+- **Planner-first Contract Net bidding & read-only tools:** Network picks the planner first, then the planner broadcasts signed offers for facts and review. Eligible candidates submit one short signed bid for `p`; full 3-prompt hat checks run only for the three winners, and their `p` is staked. Role-scoped read-only tools (`read_brief_section`, `room_load`, `total_fees`, `get_room`) are gated and capped at 6 calls per turn. Checker-written failure memory (`.run/memory.json`) feeds the last 3 failures back into hat-check prompts and displays them on each profile card.
+
+---
+
 ## Optional Sepolia on-chain hub (`HatTrickHub`)
 
 `HATTRICK_CHAIN=off|sepolia` (default `off`). All attacks always run with the chain off. Only hashes, thousandths scores, owner EVM addresses, and `sha256(session_id + local_id)` IDs go on-chain — no prompts, agent text, or run records. Chain ID **`11155111`** (Sepolia) is strictly enforced.
@@ -195,7 +208,7 @@ Log OK (30 event(s) verified).
   - `register green`: [`0x820f0138...8f33e`](https://sepolia.etherscan.io/tx/0x820f0138cb3a824186eebf7ec7341d1c142422e096aa44221fd8407c59f8f33e)
   - `register black`: [`0x91fef740...7d6b5`](https://sepolia.etherscan.io/tx/0x91fef740c20688c38198bfc0b66d442084cf953af3d33e05b4568bf5bb57d6b5)
   - `commitRun`: [`0xa47d2ba9...a6ebe`](https://sepolia.etherscan.io/tx/0xa47d2ba919dc343e9414e4ccc4e2ff4b63bc83de10590c00795d70357b9a6ebe)
-  - **Verify:** `Match` (`0xb6dfcb69...14dc89`) → edited local log: **`Mismatch`** → restored: **`Match`**
+  - **Verify:** Immutable `runHash` (`0xb6dfcb69...14dc89`) + `participated` receipts checked live via public Sepolia RPC alongside cumulative on-chain `scoreOf` (because later runs legally raise or lower cumulative scores). Edited local log: **`Mismatch`** → restored: **`Match`**.
   - **Fake review `eth_call`:** reverted with `execution reverted: same owner` (zero gas)
 
 ```env
